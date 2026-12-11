@@ -27,7 +27,7 @@ function load(): State {
   // plan picked on the pricing page before logging in
   try {
     const picked = localStorage.getItem("parchipe-plan") as State["business"]["plan"] | null;
-    if (picked && ["basic", "pro", "enterprise"].includes(picked)) {
+    if (picked && ["free", "basic", "pro", "enterprise"].includes(picked)) {
       s = { ...s, business: { ...s.business, plan: picked } };
       localStorage.removeItem("parchipe-plan");
     }
@@ -44,9 +44,14 @@ export function guessParty(hint: string | undefined, parties: Party[]) {
   return best && best.s > 0.5 ? best.p.id : undefined;
 }
 
+export interface Cloud { on: boolean; phone?: string; status: "idle" | "saving" | "saved" | "error" }
+
 interface Api {
   state: State;
   ready: boolean;
+  cloud: Cloud;
+  setPlan(plan: NonNullable<Business["plan"]>): Promise<string | null>;
+  logout(): Promise<void>;
   setLang(l: Lang): void;
   addDoc(input: { source: Doc["source"]; sample: SampleId; image?: string; name: string }): string;
   finishReading(docId: string): void;
@@ -78,25 +83,73 @@ const Ctx = createContext<Api | null>(null);
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(() => seedState());
   const [ready, setReady] = useState(false);
+  const [cloud, setCloud] = useState<Cloud>({ on: false, status: "idle" });
   const first = useRef(true);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    setState(load());
-    setReady(true);
+    const local = load();
+    (async () => {
+      // logged in with the database on: the server copy is the shop's real workspace
+      try {
+        const me = await fetch("/api/me").then((r) => r.json()) as { db: boolean; loggedIn: boolean; phone?: string; plan?: Business["plan"] };
+        if (me.db && me.loggedIn && me.plan) {
+          const res = await fetch("/api/state").then((r) => r.json()) as { data: State | null };
+          // photos are kept on this device only; put them back on the parchis they belong to
+          const photos = new Map(local.docs.filter((d) => d.image).map((d) => [d.id, d.image]));
+          const base = res.data ?? seedState();
+          const s: State = { ...base, docs: base.docs.map((d) => (photos.has(d.id) ? { ...d, image: photos.get(d.id) } : d)), business: { ...base.business, plan: me.plan } };
+          setState(s);
+          setCloud({ on: true, phone: me.phone, status: res.data ? "saved" : "idle" });
+          if (!res.data) first.current = false; // new shop: save the starting workspace straight away
+          setReady(true);
+          return;
+        }
+      } catch { /* offline or no server: work from this browser */ }
+      setState(local);
+      setReady(true);
+    })();
   }, []);
 
   useEffect(() => {
     if (!ready) return;
     if (first.current) { first.current = false; return; }
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage full: keep working in memory */ }
-  }, [state, ready]);
+    if (!cloud.on) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    setCloud((c) => ({ ...c, status: "saving" }));
+    saveTimer.current = setTimeout(async () => {
+      const data = { ...state, docs: state.docs.map(({ image: _photo, ...d }) => d) };
+      try {
+        const r = await fetch("/api/state", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data }) });
+        setCloud((c) => ({ ...c, status: r.ok ? "saved" : "error" }));
+      } catch {
+        setCloud((c) => ({ ...c, status: "error" }));
+      }
+    }, 1200);
+  }, [state, ready, cloud.on]);
 
   const mapDoc = useCallback((docId: string, f: (d: Doc, s: State) => Doc) => {
     setState((s) => ({ ...s, docs: s.docs.map((d) => (d.id === docId ? f(d, s) : d)) }));
   }, []);
 
   const api = useMemo<Api>(() => ({
-    state, ready,
+    state, ready, cloud,
+
+    setPlan: async (plan) => {
+      if (cloud.on) {
+        const r = await fetch("/api/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan }) }).catch(() => null);
+        if (!r?.ok) return "Could not change the plan. Please try again.";
+      }
+      setState((s) => ({ ...s, business: { ...s.business, plan } }));
+      return null;
+    },
+
+    logout: async () => {
+      await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+      try { localStorage.removeItem(KEY); localStorage.removeItem("parchipe-login"); } catch {}
+    },
+
     setLang: (lang) => setState((s) => ({ ...s, lang })),
 
     addDoc: ({ source, sample, image, name }) => {
@@ -243,7 +296,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try { localStorage.removeItem(KEY); } catch {}
       setState(seedState());
     },
-  }), [state, ready, mapDoc]);
+  }), [state, ready, cloud, mapDoc]);
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

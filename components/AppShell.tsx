@@ -40,7 +40,7 @@ const MOBILE: { href: string; key: Key; icon: typeof LayoutDashboard }[] = [
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { state, ready, setLang } = useStore();
+  const { state, ready, setLang, cloud, logout } = useStore();
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -87,6 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <p className="text-xs text-white/60">Your plan</p>
         <p className="text-sm font-semibold">{planById(state.business.plan).name}</p>
         <p className="text-xs text-teal mt-1">{state.business.plan === "enterprise" ? "See plan details" : "Compare or upgrade"}</p>
+        <p className="text-[11px] text-white/50 mt-2">{cloud.on ? ({ idle: "Saved online", saving: "Saving…", saved: "Saved online", error: "Not saved: check internet" })[cloud.status] : "Saved in this browser only"}</p>
       </Link>
     </nav>
   );
@@ -127,7 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Bell size={18} />
               {reviewCount > 0 && <span className="absolute -top-1 -right-1 size-5 rounded-full bg-bad text-white text-[11px] font-bold grid place-items-center">{reviewCount}</span>}
             </Link>
-            <Link href="/" title="Sign out" className="hidden sm:grid size-10 place-items-center rounded-xl border border-line hover:bg-soft" aria-label="Sign out"><LogOut size={18} /></Link>
+            <button onClick={async () => { await logout(); router.push("/"); }} title="Log out" className="hidden sm:grid size-10 place-items-center rounded-xl border border-line hover:bg-soft" aria-label="Log out"><LogOut size={18} /></button>
             <span className="size-10 rounded-xl bg-teal text-white grid place-items-center font-bold text-sm" title={state.members[0]?.name}>
               {state.members[0]?.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}
             </span>

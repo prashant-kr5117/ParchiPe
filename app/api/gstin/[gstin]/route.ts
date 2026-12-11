@@ -1,4 +1,6 @@
 import { STATES, validateGstin } from "@/lib/gst";
+import { dbOn, checkFeature } from "@/lib/server/db";
+import { sessionPhone } from "@/lib/server/session";
 
 /**
  * GSTIN lookup. Checks the GSTIN's format and check digit here, then asks a GST data provider for the
@@ -15,11 +17,17 @@ const DEMO: Record<string, { legalName: string; tradeName: string; address: stri
   "27": { legalName: "Patil Distributors", tradeName: "Patil General Stores", address: "Shivaji Nagar, Pune 411005" },
 };
 
-export async function GET(_req: Request, ctx: { params: Promise<{ gstin: string }> }) {
+export async function GET(req: Request, ctx: { params: Promise<{ gstin: string }> }) {
   const gstin = (await ctx.params).gstin.toUpperCase();
   const v = validateGstin(gstin);
   if (!v.ok || !gstin) return Response.json({ error: v.message || "Enter a GSTIN" }, { status: 400 });
   const stateCode = v.stateCode!;
+  if (dbOn()) {
+    const phone = sessionPhone(req);
+    if (!phone) return Response.json({ error: "Please log in first." }, { status: 401 });
+    const no = await checkFeature(phone, "gstinCount");
+    if (no) return Response.json({ error: no, upgrade: true }, { status: 429 });
+  }
   const base = { gstin, stateCode, state: STATES[stateCode], pan: gstin.slice(2, 12) };
 
   const url = process.env.GST_LOOKUP_URL;

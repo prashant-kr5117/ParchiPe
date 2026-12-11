@@ -1,4 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { dbOn, checkFeature } from "@/lib/server/db";
+import { sessionPhone } from "@/lib/server/session";
 
 export const maxDuration = 60;
 
@@ -37,6 +39,13 @@ If a value is unclear, give your best reading and a lower confidence. Do not inv
 export async function POST(req: Request) {
   if (!process.env.ANTHROPIC_API_KEY) {
     return Response.json({ error: "not_configured" }, { status: 503 });
+  }
+
+  if (dbOn()) {
+    const phone = sessionPhone(req);
+    if (!phone) return Response.json({ error: "Please log in first." }, { status: 401 });
+    const no = await checkFeature(phone, "aiReader");
+    if (no) return Response.json({ error: no, upgrade: true }, { status: 402 });
   }
   const { image } = (await req.json()) as { image?: string };
   const m = image?.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/);

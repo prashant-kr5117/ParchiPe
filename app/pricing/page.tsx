@@ -10,6 +10,7 @@ type Billing = "monthly" | "yearly";
 
 function Price({ p, billing }: { p: Plan; billing: Billing }) {
   if (p.monthly === null) return <p className="mt-4 text-[34px] font-extrabold">Custom</p>;
+  if (p.monthly === 0) return <div className="mt-4"><p><span className="text-[38px] font-extrabold">₹0</span><span className="text-mute">/month</span></p><p className="text-sm text-mute h-5">Free for ever. No card needed.</p></div>;
   const yearly = billing === "yearly" && p.yearly !== null;
   const perMonth = yearly ? Math.round(p.yearly! / 12) : p.monthly;
   return (
@@ -65,7 +66,7 @@ export default function Pricing() {
         </div>
       </section>
 
-      <section className="max-w-[1200px] mx-auto px-5 grid md:grid-cols-3 gap-5">
+      <section className="max-w-[1200px] mx-auto px-5 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {PLANS.map((p) => (
           <div key={p.id} className={`rounded-2xl border p-6 flex flex-col ${p.hot ? "border-teal ring-2 ring-teal/20" : "border-line"}`}>
             <div className="flex justify-between items-center">
@@ -79,7 +80,7 @@ export default function Pricing() {
             </ul>
             <Link href={`/login?plan=${p.id}`}
               className={`mt-6 w-full inline-flex justify-center items-center h-12 rounded-xl font-semibold ${p.hot ? "bg-teal text-white hover:bg-teal-dark" : "border border-line hover:bg-soft"}`}>
-              {`Start with ${p.name}`}
+              {p.id === "free" ? "Start free" : `Start with ${p.name}`}
             </Link>
           </div>
         ))}
@@ -89,14 +90,14 @@ export default function Pricing() {
         <h2 className="text-[28px] sm:text-[34px] font-bold tracking-tight">Compare every feature</h2>
         <p className="text-mute mt-1">What you get in each plan. Items marked “coming soon” join that plan when they launch, at no extra cost.</p>
         <div className="mt-6 overflow-x-auto rounded-2xl border border-line">
-          <table className="w-full min-w-[720px] text-left">
+          <table className="w-full min-w-[860px] text-left">
             <thead className="bg-white">
               <tr className="border-b border-line">
-                <th className="p-4 w-[40%] font-semibold text-mute text-sm">Feature</th>
+                <th className="p-4 w-[32%] font-semibold text-mute text-sm">Feature</th>
                 {PLANS.map((p) => (
                   <th key={p.id} className={`p-4 text-center ${p.hot ? "bg-teal-50" : ""}`}>
                     <p className="font-bold">{p.name}</p>
-                    <p className="text-sm text-mute font-normal tnum">{p.monthly === null ? "Custom" : `${rupees(billing === "yearly" && p.yearly ? Math.round(p.yearly / 12) : p.monthly)}/mo`}</p>
+                    <p className="text-sm text-mute font-normal tnum">{p.monthly === null ? "Custom" : p.monthly === 0 ? "Free" : `${rupees(billing === "yearly" && p.yearly ? Math.round(p.yearly / 12) : p.monthly)}/mo`}</p>
                   </th>
                 ))}
               </tr>
@@ -104,7 +105,7 @@ export default function Pricing() {
             <tbody>
               {COMPARE.map((g) => (
                 <Fragment key={g.title}>
-                  <tr className="bg-soft"><td colSpan={4} className="px-4 py-2.5 text-sm font-bold">{g.title}</td></tr>
+                  <tr className="bg-soft"><td colSpan={5} className="px-4 py-2.5 text-sm font-bold">{g.title}</td></tr>
                   {g.rows.map((r) => (
                     <tr key={r.label} className="border-t border-line">
                       <td className="p-4"><p className="font-medium">{r.label}</p>{r.hint && <p className="text-xs text-mute mt-0.5">{r.hint}</p>}</td>

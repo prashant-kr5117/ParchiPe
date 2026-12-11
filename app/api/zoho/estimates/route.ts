@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { dbOn, checkFeature } from "@/lib/server/db";
+import { sessionPhone } from "@/lib/server/session";
 import { books as call, open, safeAccounts, safeApi, token } from "@/lib/zoho-server";
 
 interface Payload {
@@ -10,6 +12,13 @@ interface Payload {
 type Tax = { tax_id: string; tax_name: string; tax_percentage: number; tax_type: string };
 
 export async function POST(req: NextRequest) {
+
+  if (dbOn()) {
+    const phone = sessionPhone(req);
+    if (!phone) return Response.json({ error: "Please log in first." }, { status: 401 });
+    const no = await checkFeature(phone, "zoho");
+    if (no) return Response.json({ error: no, upgrade: true }, { status: 402 });
+  }
   const s = open(req);
   if (!s) return NextResponse.json({ error: "Zoho Books is not connected" }, { status: 401 });
   const p = (await req.json()) as Payload;

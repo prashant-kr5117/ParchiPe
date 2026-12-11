@@ -39,6 +39,7 @@ const STATUS: Record<Status, { label: string; tone: "ok" | "teal" | "gray" | "wa
 
 const ZOHO_MSG: Record<string, string> = {
   connected: "Zoho Books connected",
+  upgrade: "Zoho Books sync is part of the Professional plan. Upgrade in Settings → Plan.",
   connected_not_india: "Zoho Books connected. This organisation is not on Indian GST, so GSTIN and HSN will not be sent.",
   not_configured: "Zoho is not set up on the server yet. Estimates sync in demo mode for now.",
   denied: "Zoho sign-in was cancelled",

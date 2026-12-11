@@ -15,7 +15,7 @@ const STAGES = ["Cleaning the photo (crop, straighten, contrast)", "Reading text
 
 export default function Capture() {
   const router = useRouter();
-  const { addDoc, finishReading, finishReadingWith } = useStore();
+  const { state, addDoc, finishReading, finishReadingWith } = useStore();
   const scan = useRef<Promise<ReadResult | null> | null>(null);
   const finishAi = useRef(finishReadingWith);
   finishAi.current = finishReadingWith;
@@ -27,7 +27,13 @@ export default function Capture() {
   const [drag, setDrag] = useState(false);
   const [sample, setSample] = useState<SampleId>("kirana");
   const [note, setNote] = useState("");
-  const aiOk = usePlan().has("aiReader");
+  const { has, plan } = usePlan();
+  const aiOk = has("aiReader");
+  const thisMonth = new Date().toISOString().slice(0, 7);
+  const used = state.docs.filter((d) => d.createdAt.startsWith(thisMonth)).length;
+  const limit = plan.limits.parchis;
+  const full = limit !== null && used >= limit;
+  const fullMsg = `You have used this month's ${limit} parchis on the ${plan.name} plan. Upgrade in Settings → Plan to keep scanning.`;
   const finish = useRef(finishReading);
   finish.current = finishReading;
 
@@ -47,6 +53,7 @@ export default function Capture() {
 
   async function handleFiles(files: FileList | null, source: "camera" | "upload") {
     setErr("");
+    if (full) return setErr(fullMsg);
     const f = files?.[0];
     if (!f) return;
     if (f.type === "application/pdf") {
@@ -85,6 +92,7 @@ export default function Capture() {
   }
 
   function readSample() {
+    if (full) return setErr(fullMsg);
     const id = addDoc({ source: "sample", sample, name: `sample-${sample}-parchi.jpg` });
     setBusy({ id, sample });
   }
@@ -117,7 +125,7 @@ export default function Capture() {
 
   return (
     <div className="max-w-5xl mx-auto">
-      <PageHeader title="Scan a parchi" sub="Take a photo or upload one. Handwritten or printed, Hindi or English." />
+      <PageHeader title="Scan a parchi" sub={`Take a photo or upload one. Handwritten or printed, Hindi or English.${limit !== null ? ` ${used} of ${limit} parchis used this month (${plan.name} plan).` : ""}`} />
       <div className="grid lg:grid-cols-[1.4fr_1fr] gap-6">
         <Card className="p-6">
           <div

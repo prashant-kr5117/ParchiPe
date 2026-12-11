@@ -1,0 +1,19 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { db, getShop, isPlan } from "@/lib/server/db";
+import { sessionPhone } from "@/lib/server/session";
+
+/** Change plan. Prototype: no payment is taken. With payments, this runs after Razorpay confirms. */
+export async function POST(req: NextRequest) {
+  const phone = sessionPhone(req);
+  const sql = await db();
+  if (!phone || !sql) return NextResponse.json({ error: "Not logged in" }, { status: 401 });
+  const { plan } = (await req.json()) as { plan?: string };
+  if (!isPlan(plan)) return NextResponse.json({ error: "Unknown plan" }, { status: 400 });
+  const shop = await getShop(phone);
+  if (!shop) return NextResponse.json({ error: "Not logged in" }, { status: 401 });
+  if (shop.plan !== plan) {
+    await sql`update shops set plan = ${plan}, updated_at = now() where phone = ${phone}`;
+    await sql`insert into plan_changes (phone, from_plan, to_plan) values (${phone}, ${shop.plan}, ${plan})`;
+  }
+  return NextResponse.json({ plan });
+}

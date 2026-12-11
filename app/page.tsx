@@ -13,9 +13,9 @@ const STEPS = [
 ];
 
 const FEATURES = [
-  { icon: Languages, title: "Hindi and English, even mixed", body: "Reads handwritten Devanagari and English on the same parchi, plus shop shorthand like kg, ली, बोरी and dz." },
+  { icon: Languages, title: "Hindi and English, even mixed", body: "Reads handwritten Devanagari and English on the same parchi, plus shop shorthand like kg, à¤²à¥€, à¤¬à¥‹à¤°à¥€ and dz." },
   { icon: Receipt, title: "Kachcha to pakka in one tap", body: "Turn an estimate into a GST tax invoice. CGST, SGST or IGST is chosen from the customer's state." },
-  { icon: ShieldCheck, title: "Maths checked before saving", body: "Quantity × rate, totals, round-off and GSTIN format are checked by code, not guessed." },
+  { icon: ShieldCheck, title: "Maths checked before saving", body: "Quantity Ã— rate, totals, round-off and GSTIN format are checked by code, not guessed." },
   { icon: Package, title: "Learns your items", body: "Every correction becomes a saved match, so the next parchi from that customer is faster." },
   { icon: Printer, title: "Print your way", body: "A4 PDF or a 2/3-inch thermal roll, with your logo, bank details and UPI ID." },
   { icon: FileSpreadsheet, title: "Your data, your dashboard", body: "Bills, items, customers and GST reports in one place. Export to Excel or Tally whenever you want." },
@@ -38,7 +38,7 @@ export default function Home() {
           </nav>
           <div className="ml-auto flex gap-2">
             <Link href="/login" className="hidden sm:inline-flex items-center px-4 h-10 rounded-[10px] font-semibold hover:bg-soft">Log in</Link>
-            <Link href="/login" className="inline-flex items-center gap-2 px-4 h-10 rounded-[10px] font-semibold bg-navy text-white hover:bg-navy-2">Start free</Link>
+            <Link href="/login?plan=free" className="inline-flex items-center gap-2 px-4 h-10 rounded-[10px] font-semibold bg-navy text-white hover:bg-navy-2">Start free</Link>
           </div>
         </div>
       </header>
@@ -73,14 +73,14 @@ export default function Home() {
                 <div className="flex justify-between items-center"><span className="font-bold">Estimate</span><span className="text-xs bg-ok-50 text-ok font-semibold rounded-full px-2 py-0.5">4 of 7 exact</span></div>
                 <p className="text-mute text-xs">Ram General Store</p>
                 <div className="mt-3 space-y-2">
-                  {[["Aashirvaad Atta 5 kg", "Price ₹3 higher", "warn"], ["Fortune Soyabean Oil 1 L", "Exact", "ok"], ["Parle-G 250 g", "Exact", "ok"], ["Tata Salt 1 kg", "Exact", "ok"], ["Sugar 50 kg bag", "Not in your items", "bad"]].map(([n, s, tone]) => (
+                  {[["Aashirvaad Atta 5 kg", "Price â‚¹3 higher", "warn"], ["Fortune Soyabean Oil 1 L", "Exact", "ok"], ["Parle-G 250 g", "Exact", "ok"], ["Tata Salt 1 kg", "Exact", "ok"], ["Sugar 50 kg bag", "Not in your items", "bad"]].map(([n, s, tone]) => (
                     <div key={n} className="flex items-center justify-between gap-2 border-b border-line pb-1.5">
                       <span className="truncate font-medium">{n}</span>
                       <span className={`shrink-0 text-[11px] font-semibold ${tone === "ok" ? "text-ok" : tone === "warn" ? "text-warn" : "text-bad"}`}>{s}</span>
                     </div>
                   ))}
                 </div>
-                <div className="mt-3 flex justify-between font-bold"><span>Parchi total</span><span>₹29,738</span></div>
+                <div className="mt-3 flex justify-between font-bold"><span>Parchi total</span><span>â‚¹29,738</span></div>
               </div>
             </div>
             <p className="text-xs text-mute mt-3 text-center">Sample parchi and bill</p>
@@ -141,13 +141,13 @@ export default function Home() {
       <section id="pricing" className="max-w-[1200px] mx-auto px-5 py-16">
         <h2 className="text-[32px] sm:text-[40px] font-bold tracking-tight">Simple monthly plans</h2>
         <p className="text-mute mt-2">Indicative prices for early customers. Zoho Books sync comes with Professional and Enterprise. <Link href="/pricing" className="text-teal-dark font-semibold hover:underline">Compare every feature</Link></p>
-        <div className="mt-8 grid md:grid-cols-3 gap-5">
+        <div className="mt-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {PLANS.map((p) => (
             <div key={p.id} className={`rounded-2xl border p-6 ${p.hot ? "border-teal ring-2 ring-teal/20" : "border-line"}`}>
               <div className="flex justify-between items-center"><p className="font-bold text-lg">{p.name}</p>{p.hot && <span className="text-xs font-semibold bg-teal-50 text-teal-dark rounded-full px-2 py-0.5">Most shops</span>}</div>
-              <p className="mt-3"><span className="text-[36px] font-extrabold">{rupees(p.monthly!)}{p.priceNote ? "+" : ""}</span><span className="text-mute">/month</span></p>
+              <p className="mt-3"><span className="text-[36px] font-extrabold">{p.monthly ? rupees(p.monthly) : "â‚¹0"}{p.priceNote ? "+" : ""}</span><span className="text-mute">/month</span></p>
               <ul className="mt-5 space-y-2">{p.highlights.map((i) => <li key={i} className="flex gap-2"><Check size={18} className="text-teal shrink-0 mt-0.5" />{i}</li>)}</ul>
-              <Link href={`/login?plan=${p.id}`} className={`mt-6 w-full inline-flex justify-center items-center h-11 rounded-xl font-semibold ${p.hot ? "bg-teal text-white hover:bg-teal-dark" : "border border-line hover:bg-soft"}`}>Start with {p.name}</Link>
+              <Link href={`/login?plan=${p.id}`} className={`mt-6 w-full inline-flex justify-center items-center h-11 rounded-xl font-semibold ${p.hot ? "bg-teal text-white hover:bg-teal-dark" : "border border-line hover:bg-soft"}`}>{p.id === "free" ? "Start free" : `Start with ${p.name}`}</Link>
             </div>
           ))}
         </div>
@@ -181,7 +181,7 @@ export default function Home() {
       <footer className="bg-navy text-white/70">
         <div className="max-w-[1200px] mx-auto px-5 py-10 flex flex-wrap gap-6 justify-between items-center">
           <Logo light />
-          <p className="text-sm">ParchiPe by VectorWave Technologies · Capture. Match. Verify. Bill.</p>
+          <p className="text-sm">ParchiPe by VectorWave Technologies Â· Capture. Match. Verify. Bill.</p>
         </div>
       </footer>
     </div>
