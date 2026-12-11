@@ -2,7 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { dbOn, checkFeature } from "@/lib/server/db";
 import { sessionPhone } from "@/lib/server/session";
 
-export const maxDuration = 60;
+// the free CPU reader can take a minute or more per photo
+export const maxDuration = 300;
 
 const UNITS = ["PCS", "BOX", "KG", "BAG", "LTR", "PKT", "DOZ", "TON"];
 
@@ -36,8 +37,28 @@ Units: use KG for kilo/किलो, LTR for litre/लीटर, BAG for bag/ब
 Lines are often written as "qty × rate" or "qty @ rate". Skip totals, dates and signatures.
 If a value is unclear, give your best reading and a lower confidence. Do not invent lines that are not on the slip.`;
 
+/** Free self-hosted reader (ocr-service/, on a Hugging Face Space). Returns null if it is off or fails. */
+async function readWithOwnModel(image: string) {
+  const url = process.env.OCR_SERVICE_URL;
+  if (!url) return null;
+  try {
+    const r = await fetch(`${url.replace(/\/$/, "")}/read`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(process.env.OCR_SERVICE_KEY ? { Authorization: `Bearer ${process.env.OCR_SERVICE_KEY}` } : {}) },
+      body: JSON.stringify({ image }),
+      signal: AbortSignal.timeout(270_000),
+    });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { party?: string | null; lines?: { raw: string; qty: number; unit: string; rate: number; confidence: number }[] };
+    if (!j.lines?.length) return null;
+    return { party: j.party || undefined, lines: j.lines.map((l) => ({ ...l, unit: UNITS.includes(l.unit) ? l.unit : "PCS" })), engine: "own" };
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(req: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) {
+  if (!process.env.OCR_SERVICE_URL && !process.env.ANTHROPIC_API_KEY) {
     return Response.json({ error: "not_configured" }, { status: 503 });
   }
 
@@ -50,6 +71,11 @@ export async function POST(req: Request) {
   const { image } = (await req.json()) as { image?: string };
   const m = image?.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/);
   if (!m) return Response.json({ error: "Send a JPG, PNG or WebP photo." }, { status: 400 });
+
+  // 1. our own free model; 2. Claude, only if the free one is off or fails
+  const own = await readWithOwnModel(image!);
+  if (own) return Response.json(own);
+  if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: "The reader could not read this photo." }, { status: 502 });
 
   const client = new Anthropic();
   try {

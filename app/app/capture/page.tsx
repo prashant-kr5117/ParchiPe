@@ -82,7 +82,7 @@ export default function Capture() {
     }).catch(() => null);
     if (local && !local.unsure) { setNote(""); return { ...local, by: "ocr" }; }
     if (!aiOk) { setNote(""); return local?.lines.length ? { ...local, by: "ocr" } : null; } // AI reader is a Professional feature
-    setNote(local ? "Handwriting is hard to read here. Asking the AI reader…" : "Asking the AI reader…");
+    setNote(local ? "Handwriting is hard to read on the phone. Asking the AI reader (can take up to a minute)…" : "Asking the AI reader (can take up to a minute)…");
     const ai = await fetch("/api/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) })
       .then((r) => (r.ok ? (r.json() as Promise<ReadResult>) : null)).catch(() => null);
     setNote("");
