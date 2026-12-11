@@ -8,7 +8,8 @@ import { BillDocument } from "@/components/BillDocument";
 import { Button, Card, Empty, LinkButton, Pill, Toast, cls } from "@/components/ui";
 import { billTotals, money } from "@/lib/gst";
 import { useStore } from "@/lib/store";
-import { syncEstimate, useZohoStatus, zohoLabel } from "@/lib/zoho-client";
+import { syncEstimate, usePlan, useZohoStatus, zohoLabel } from "@/lib/zoho-client";
+import { UpgradeNote } from "@/components/UpgradeNote";
 
 export default function BillPage() {
   const { id } = useParams<{ id: string }>();
@@ -21,6 +22,7 @@ export default function BillPage() {
   const [toast, setToast] = useState<string | null>(fresh ? "Bill saved" : null);
   const { status: zohoStatus } = useZohoStatus();
   const [syncing, setSyncing] = useState(false);
+  const zohoOk = usePlan().has("zoho");
 
   if (!bill) return <Card><Empty icon={<Receipt />} title="Bill not found" action={<LinkButton href="/app/bills" variant="secondary">All bills</LinkButton>} /></Card>;
 
@@ -59,7 +61,8 @@ export default function BillPage() {
           {bill.type === "estimate" && !converted && bill.status === "final" && (
             <Button onClick={() => { const nid = store.convertToInvoice(bill.id); if (nid) router.push(`/app/bills/${nid}?new=1`); }}><Check size={16} />Make pakka bill (tax invoice)</Button>
           )}
-          {bill.type === "estimate" && bill.status === "final" && (
+          {bill.type === "estimate" && bill.status === "final" && !zohoOk && <UpgradeNote feature="zoho" compact />}
+          {bill.type === "estimate" && bill.status === "final" && zohoOk && (
             <Button variant="secondary" disabled={syncing} onClick={async () => {
               setSyncing(true);
               const z = await syncEstimate(bill, state, zohoStatus);

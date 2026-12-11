@@ -110,6 +110,8 @@ export interface Business {
   nextInvoice: number;
   nextEstimate: number;
   printSize: "A4" | "80mm";
+  plan?: "basic" | "pro" | "enterprise";
+  billing?: "monthly" | "yearly";
 }
 
 export interface Member {

@@ -18,11 +18,21 @@ const KEY = "parchipe-demo-v1";
 const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 function load(): State {
+  let s: State | null = null;
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw) as State;
+    if (raw) s = JSON.parse(raw) as State;
   } catch {}
-  return seedState();
+  s ??= seedState();
+  // plan picked on the pricing page before logging in
+  try {
+    const picked = localStorage.getItem("parchipe-plan") as State["business"]["plan"] | null;
+    if (picked && ["basic", "pro", "enterprise"].includes(picked)) {
+      s = { ...s, business: { ...s.business, plan: picked } };
+      localStorage.removeItem("parchipe-plan");
+    }
+  } catch {}
+  return s;
 }
 
 export function guessParty(hint: string | undefined, parties: Party[]) {

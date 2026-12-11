@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Camera, Check, FileSpreadsheet, Languages, MessageCircle, Package, Printer, Receipt, ScanLine, ShieldCheck, Sparkles, Store } from "lucide-react";
+import { PLANS, rupees } from "@/lib/plans";
 import { Logo } from "@/components/Logo";
 import { Parchi } from "@/components/Parchi";
 
@@ -22,11 +23,6 @@ const FEATURES = [
 
 const WHO = ["Kirana and general stores", "Wholesalers and distributors", "Hardware and building material", "Pharma and medical stores", "Accountants handling many shops"];
 
-const PLANS = [
-  { name: "Basic", price: "₹1,499", per: "/month", items: ["Up to 200 documents a month", "3 users", "Scan, match and bill", "Excel, CSV, PDF exports"] },
-  { name: "Professional", price: "₹4,999", per: "/month", items: ["Unlimited documents", "10 users", "Validation dashboard", "One accounting connection (phase 2)"], hot: true },
-  { name: "Enterprise", price: "₹9,999+", per: "/month", items: ["Unlimited users and volume", "Custom rules and approvals", "Multiple integrations", "Priority support"] },
-];
 
 export default function Home() {
   return (
@@ -37,7 +33,7 @@ export default function Home() {
           <nav className="hidden md:flex gap-6 text-[15px] font-medium text-mute">
             <a href="#how" className="hover:text-ink">How it works</a>
             <a href="#features" className="hover:text-ink">Features</a>
-            <a href="#pricing" className="hover:text-ink">Pricing</a>
+            <Link href="/pricing" className="hover:text-ink">Pricing</Link>
             <a href="#faq" className="hover:text-ink">FAQ</a>
           </nav>
           <div className="ml-auto flex gap-2">
@@ -144,14 +140,14 @@ export default function Home() {
 
       <section id="pricing" className="max-w-[1200px] mx-auto px-5 py-16">
         <h2 className="text-[32px] sm:text-[40px] font-bold tracking-tight">Simple monthly plans</h2>
-        <p className="text-mute mt-2">Indicative prices for early customers. Final prices may change before launch.</p>
+        <p className="text-mute mt-2">Indicative prices for early customers. Zoho Books sync comes with Professional and Enterprise. <Link href="/pricing" className="text-teal-dark font-semibold hover:underline">Compare every feature</Link></p>
         <div className="mt-8 grid md:grid-cols-3 gap-5">
           {PLANS.map((p) => (
-            <div key={p.name} className={`rounded-2xl border p-6 ${p.hot ? "border-teal ring-2 ring-teal/20" : "border-line"}`}>
+            <div key={p.id} className={`rounded-2xl border p-6 ${p.hot ? "border-teal ring-2 ring-teal/20" : "border-line"}`}>
               <div className="flex justify-between items-center"><p className="font-bold text-lg">{p.name}</p>{p.hot && <span className="text-xs font-semibold bg-teal-50 text-teal-dark rounded-full px-2 py-0.5">Most shops</span>}</div>
-              <p className="mt-3"><span className="text-[36px] font-extrabold">{p.price}</span><span className="text-mute">{p.per}</span></p>
-              <ul className="mt-5 space-y-2">{p.items.map((i) => <li key={i} className="flex gap-2"><Check size={18} className="text-teal shrink-0 mt-0.5" />{i}</li>)}</ul>
-              <Link href="/login" className={`mt-6 w-full inline-flex justify-center items-center h-11 rounded-xl font-semibold ${p.hot ? "bg-teal text-white hover:bg-teal-dark" : "border border-line hover:bg-soft"}`}>Start with {p.name}</Link>
+              <p className="mt-3"><span className="text-[36px] font-extrabold">{rupees(p.monthly!)}{p.priceNote ? "+" : ""}</span><span className="text-mute">/month</span></p>
+              <ul className="mt-5 space-y-2">{p.highlights.map((i) => <li key={i} className="flex gap-2"><Check size={18} className="text-teal shrink-0 mt-0.5" />{i}</li>)}</ul>
+              <Link href={`/login?plan=${p.id}`} className={`mt-6 w-full inline-flex justify-center items-center h-11 rounded-xl font-semibold ${p.hot ? "bg-teal text-white hover:bg-teal-dark" : "border border-line hover:bg-soft"}`}>Start with {p.name}</Link>
             </div>
           ))}
         </div>

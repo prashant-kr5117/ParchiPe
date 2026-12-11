@@ -2,9 +2,18 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { isInterstate } from "./gst";
+import { includes, planById, type Feature } from "./plans";
+import { useStore } from "./store";
 import type { Bill, State, ZohoSync } from "./types";
 
-export interface ZohoStatus { configured: boolean; connected: boolean; orgName: string | null }
+export interface ZohoStatus { configured: boolean; connected: boolean; orgName: string | null; india?: boolean | null }
+
+/** The shop's current plan, and whether it includes a feature. */
+export function usePlan() {
+  const { state } = useStore();
+  const id = state.business.plan ?? "pro";
+  return { id, plan: planById(id), has: (f: Feature) => includes(id, f) };
+}
 
 export function useZohoStatus() {
   const [status, setStatus] = useState<ZohoStatus | null>(null);

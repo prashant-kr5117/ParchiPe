@@ -7,13 +7,15 @@ import { Button, Card, Empty, LinkButton, PageHeader, Pill, Stat, Toast, cls } f
 import { download, toCSV } from "@/lib/export";
 import { billTotals, money, money0 } from "@/lib/gst";
 import { useStore } from "@/lib/store";
-import { syncEstimate, useZohoStatus, zohoLabel } from "@/lib/zoho-client";
+import { syncEstimate, usePlan, useZohoStatus, zohoLabel } from "@/lib/zoho-client";
+import { UpgradeNote } from "@/components/UpgradeNote";
 
 type Filter = "all" | "open" | "converted" | "unsynced";
 
 export default function Estimates() {
   const { state, setZoho } = useStore();
   const { status } = useZohoStatus();
+  const zohoOk = usePlan().has("zoho");
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string[]>([]);
@@ -66,7 +68,7 @@ export default function Estimates() {
             ["Number", "Date", "Customer", "GSTIN", "Taxable", "Total", "Status", "Zoho"],
             ...rows.map(({ b, t, party }) => [b.number, b.date, party?.name, party?.gstin, t.taxable, t.total, b.convertedTo ? "Converted" : "Open", zohoLabel(b.zoho).text]),
           ]), "text/csv")}><Download size={16} />Export</Button>
-          <Button variant="secondary" disabled={!unsynced.length || busy.length > 0} onClick={() => sync(unsynced)}><RefreshCw size={16} />Sync all to Zoho ({unsynced.length})</Button>
+          {zohoOk ? <Button variant="secondary" disabled={!unsynced.length || busy.length > 0} onClick={() => sync(unsynced)}><RefreshCw size={16} />Sync all to Zoho ({unsynced.length})</Button> : <UpgradeNote feature="zoho" compact />}
           <LinkButton href="/app/capture"><ScanLine size={16} />Scan parchi</LinkButton>
         </>} />
 
@@ -74,7 +76,7 @@ export default function Estimates() {
         <Stat label="Estimates this month" value={String(stats.count)} sub={money0(stats.value)} tone="teal" icon={<ClipboardList size={18} />} />
         <Stat label="Open (not yet pakka)" value={money0(stats.open)} sub={`${stats.openCount} estimates`} tone="warn" icon={<IndianRupee size={18} />} />
         <Stat label="Converted to invoice" value={`${stats.conv}%`} sub="Of all estimates" tone="ok" icon={<CheckCircle2 size={18} />} />
-        <Stat label="Synced to Zoho Books" value={`${stats.synced} / ${all.length}`} sub={status?.connected ? `Org: ${status.orgName}` : "Demo sync until Zoho is connected"} tone="navy" icon={<RefreshCw size={18} />} />
+        <Stat label="Synced to Zoho Books" value={`${stats.synced} / ${all.length}`} sub={!zohoOk ? "Professional plan feature" : status?.connected ? `Org: ${status.orgName}` : "Demo sync until Zoho is connected"} tone="navy" icon={<RefreshCw size={18} />} />
       </div>
 
       <Card className="mt-5">
@@ -108,9 +110,9 @@ export default function Estimates() {
                       <td className="p-3">{b.convertedTo ? <Pill tone="ok">Converted</Pill> : <Pill tone="warn">Open</Pill>}</td>
                       <td className="p-3"><Pill tone={z.tone}>{z.text}</Pill>{b.zoho?.status === "error" && <p className="text-xs text-bad mt-1">{b.zoho.error}</p>}</td>
                       <td className="p-2 text-right">
-                        <Button variant="secondary" className="min-h-9 px-3 text-sm" disabled={busy.includes(b.id)} onClick={() => sync([b.id])}>
+                        {zohoOk && <Button variant="secondary" className="min-h-9 px-3 text-sm" disabled={busy.includes(b.id)} onClick={() => sync([b.id])}>
                           {busy.includes(b.id) ? <LoaderCircle size={14} className="animate-spin" /> : <RefreshCw size={14} />}{b.zoho && b.zoho.status !== "error" ? "Resync" : "Sync"}
-                        </Button>
+                        </Button>}
                       </td>
                     </tr>
                   );

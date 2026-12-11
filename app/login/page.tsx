@@ -50,7 +50,11 @@ export default function Login() {
                 if (tries >= 4) return setErr("Too many wrong codes. Tap Resend code to get a new one.");
                 if (otp !== DEMO_OTP) { setTries((n) => n + 1); setOtp(""); return setErr("That code is not right. Check the code and try again."); }
                 setBusy(true);
-                try { localStorage.setItem("parchipe-login", JSON.stringify({ phone: digits, at: new Date().toISOString() })); } catch {}
+                try {
+                  localStorage.setItem("parchipe-login", JSON.stringify({ phone: digits, at: new Date().toISOString() }));
+                  const plan = new URLSearchParams(window.location.search).get("plan");
+                  if (plan) localStorage.setItem("parchipe-plan", plan);
+                } catch {}
                 setTimeout(() => router.push("/app"), 500);
               }
             }}

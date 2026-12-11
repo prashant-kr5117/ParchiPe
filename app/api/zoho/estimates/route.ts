@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { books, open, token } from "@/lib/zoho-server";
+import { books as call, open, safeAccounts, safeApi, token } from "@/lib/zoho-server";
 
 interface Payload {
   number: string; date: string; interstate: boolean;
@@ -14,7 +14,10 @@ export async function POST(req: NextRequest) {
   if (!s) return NextResponse.json({ error: "Zoho Books is not connected" }, { status: 401 });
   const p = (await req.json()) as Payload;
   try {
-    const { access_token: at } = await token({ grant_type: "refresh_token", refresh_token: s.refresh });
+    const { access_token: at } = await token({ grant_type: "refresh_token", refresh_token: s.refresh }, safeAccounts(s.accounts ?? null));
+    const api = safeApi(s.api);
+    const books = <T,>(a: string, path: string, org: string, init?: RequestInit) => call<T>(a, path, org, init, api);
+    const india = s.india !== false;
 
     // customer: find by name, else create
     const found = await books<{ contacts: { contact_id: string }[] }>(at, `/contacts?contact_name=${encodeURIComponent(p.customer.name)}`, s.orgId);
@@ -24,7 +27,7 @@ export async function POST(req: NextRequest) {
         method: "POST",
         body: JSON.stringify({
           contact_name: p.customer.name, contact_type: "customer",
-          ...(p.customer.gstin ? { gst_no: p.customer.gstin, gst_treatment: "business_gst" } : { gst_treatment: "consumer" }),
+          ...(!india ? {} : p.customer.gstin ? { gst_no: p.customer.gstin, gst_treatment: "business_gst" } : { gst_treatment: "consumer" }),
         }),
       });
       customerId = created.contact.contact_id;
@@ -32,7 +35,7 @@ export async function POST(req: NextRequest) {
 
     // GST: tax groups (CGST+SGST) for same state, IGST taxes for other states
     const { taxes } = await books<{ taxes: Tax[] }>(at, "/settings/taxes", s.orgId);
-    const taxFor = (rate: number) => taxes.find((t) => t.tax_percentage === rate && (p.interstate ? /igst/i.test(t.tax_name) : t.tax_type === "tax_group"))?.tax_id;
+    const taxFor = (rate: number) => taxes.find((t) => t.tax_percentage === rate && (!india ? true : p.interstate ? /igst/i.test(t.tax_name) : t.tax_type === "tax_group"))?.tax_id;
 
     const est = await books<{ estimate: { estimate_id: string; estimate_number: string } }>(at, "/estimates", s.orgId, {
       method: "POST",
@@ -40,7 +43,7 @@ export async function POST(req: NextRequest) {
         customer_id: customerId, date: p.date, reference_number: p.number,
         line_items: p.lines.map((l) => {
           const tax_id = l.gst > 0 ? taxFor(l.gst) : undefined;
-          return { name: l.name, rate: l.rate, quantity: l.qty, hsn_or_sac: l.hsn || undefined, ...(tax_id ? { tax_id } : {}) };
+          return { name: l.name, rate: l.rate, quantity: l.qty, ...(india && l.hsn ? { hsn_or_sac: l.hsn } : {}), ...(tax_id ? { tax_id } : {}) };
         }),
       }),
     });

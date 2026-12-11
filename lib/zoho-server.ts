@@ -21,7 +21,16 @@ function key() {
   return createHash("sha256").update(process.env.ZOHO_COOKIE_SECRET ?? process.env.ZOHO_CLIENT_SECRET ?? "dev").digest();
 }
 
-export interface ZohoSession { refresh: string; orgId: string; orgName: string }
+/** One shop's Zoho connection. Each shop signs in with its own Zoho account; Zoho tells us its data centre. */
+export interface ZohoSession { refresh: string; orgId: string; orgName: string; accounts?: string; api?: string; india?: boolean }
+
+/** Zoho sends back the shop's own accounts server (India, US, EU, Australia…). Accept only real Zoho hosts. */
+export function safeAccounts(u: string | null) {
+  return u && /^https:\/\/accounts\.zoho\.(com|in|eu|com\.au|jp|ca|sa|com\.cn|uk)$/.test(u) ? u : ACCOUNTS;
+}
+export function safeApi(u?: string) {
+  return u && /^https:\/\/www\.zohoapis\.(com|in|eu|com\.au|jp|ca|sa|com\.cn|uk)$/.test(u) ? u : API;
+}
 
 export function seal(s: ZohoSession) {
   const iv = randomBytes(12);
@@ -43,20 +52,20 @@ export function open(req: NextRequest): ZohoSession | null {
   }
 }
 
-export async function token(body: Record<string, string>) {
-  const r = await fetch(`${ACCOUNTS}/oauth/v2/token`, {
+export async function token(body: Record<string, string>, accounts = ACCOUNTS) {
+  const r = await fetch(`${accounts}/oauth/v2/token`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: process.env.ZOHO_CLIENT_ID!, client_secret: process.env.ZOHO_CLIENT_SECRET!, ...body }),
   });
   const j = await r.json();
   if (!j.access_token) throw new Error(j.error ?? "Zoho sign-in failed");
-  return j as { access_token: string; refresh_token?: string };
+  return j as { access_token: string; refresh_token?: string; api_domain?: string };
 }
 
-export async function books<T = Record<string, unknown>>(access: string, path: string, orgId: string, init?: RequestInit): Promise<T> {
+export async function books<T = Record<string, unknown>>(access: string, path: string, orgId: string, init?: RequestInit, api = API): Promise<T> {
   const sep = path.includes("?") ? "&" : "?";
-  const r = await fetch(`${API}/books/v3${path}${sep}organization_id=${orgId}`, {
+  const r = await fetch(`${api}/books/v3${path}${sep}organization_id=${orgId}`, {
     ...init,
     headers: { Authorization: `Zoho-oauthtoken ${access}`, "Content-Type": "application/json", ...(init?.headers ?? {}) },
     cache: "no-store",

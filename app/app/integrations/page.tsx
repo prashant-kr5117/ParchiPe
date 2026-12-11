@@ -6,21 +6,23 @@ import { BadgeCheck, Check, Clock, Download, ExternalLink, Link2, Unplug } from 
 import { Button, Card, PageHeader, Pill, Toast, cls } from "@/components/ui";
 import { billsCSV, download, itemsCSV, tallyXML } from "@/lib/export";
 import { useStore } from "@/lib/store";
-import { useZohoStatus } from "@/lib/zoho-client";
+import { usePlan, useZohoStatus } from "@/lib/zoho-client";
+import { planById, type PlanId } from "@/lib/plans";
+import { UpgradeNote } from "@/components/UpgradeNote";
 
 type Status = "live" | "available" | "soon" | "later";
-interface Platform { name: string; mark: string; color: string; category: string; what: string; status: Status }
+interface Platform { name: string; mark: string; color: string; category: string; what: string; status: Status; plan?: PlanId }
 
 const PLATFORMS: Platform[] = [
-  { name: "Zoho Books", mark: "Z", color: "#E42527", category: "Accounting", what: "Send estimates to Zoho Books for financial reports.", status: "live" },
+  { name: "Zoho Books", mark: "Z", color: "#E42527", category: "Accounting", what: "Each shop connects its own Zoho account. Estimates go across with customer, HSN and GST.", status: "live", plan: "pro" },
   { name: "GSTIN lookup", mark: "GST", color: "#1F4E8C", category: "Government", what: "Fetch a business’s legal name, address and status from its GSTIN.", status: "live" },
   { name: "Excel / CSV", mark: "XLS", color: "#1D6F42", category: "Export", what: "Bills, estimates and items as spreadsheets.", status: "available" },
   { name: "Tally (XML file)", mark: "T", color: "#2B3A8C", category: "Accounting", what: "Tax invoices as Tally sales vouchers to import.", status: "available" },
   { name: "WhatsApp share", mark: "WA", color: "#25D366", category: "Messaging", what: "Send a bill to the customer from your phone.", status: "available" },
-  { name: "TallyPrime (live sync)", mark: "T", color: "#2B3A8C", category: "Accounting", what: "Approved bills post to Tally automatically.", status: "soon" },
-  { name: "GST e-invoice (IRN)", mark: "IRN", color: "#1F4E8C", category: "Government", what: "IRN and signed QR through a GST service provider.", status: "soon" },
-  { name: "E-way bill", mark: "EWB", color: "#1F4E8C", category: "Government", what: "E-way bill from the same invoice.", status: "soon" },
-  { name: "WhatsApp Business", mark: "WA", color: "#25D366", category: "Messaging", what: "Customers send a parchi on WhatsApp, get the bill back.", status: "soon" },
+  { name: "TallyPrime (live sync)", mark: "T", color: "#2B3A8C", category: "Accounting", what: "Approved bills post to Tally automatically.", status: "soon", plan: "pro" },
+  { name: "GST e-invoice (IRN)", mark: "IRN", color: "#1F4E8C", category: "Government", what: "IRN and signed QR through a GST service provider.", status: "soon", plan: "pro" },
+  { name: "E-way bill", mark: "EWB", color: "#1F4E8C", category: "Government", what: "E-way bill from the same invoice.", status: "soon", plan: "pro" },
+  { name: "WhatsApp Business", mark: "WA", color: "#25D366", category: "Messaging", what: "Customers send a parchi on WhatsApp, get the bill back.", status: "soon", plan: "enterprise" },
   { name: "Razorpay / UPI", mark: "₹", color: "#0C2451", category: "Payments", what: "Payment link on every bill.", status: "soon" },
   { name: "Busy", mark: "B", color: "#6B3FA0", category: "Accounting", what: "Bills into Busy accounting software.", status: "later" },
   { name: "Marg ERP", mark: "M", color: "#C2410C", category: "Accounting", what: "Bills into Marg ERP.", status: "later" },
@@ -37,6 +39,7 @@ const STATUS: Record<Status, { label: string; tone: "ok" | "teal" | "gray" | "wa
 
 const ZOHO_MSG: Record<string, string> = {
   connected: "Zoho Books connected",
+  connected_not_india: "Zoho Books connected. This organisation is not on Indian GST, so GSTIN and HSN will not be sent.",
   not_configured: "Zoho is not set up on the server yet. Estimates sync in demo mode for now.",
   denied: "Zoho sign-in was cancelled",
   no_org: "No Zoho Books organization found on that account",
@@ -51,6 +54,8 @@ export default function IntegrationsPage() {
 function Integrations() {
   const { state } = useStore();
   const { status, refresh } = useZohoStatus();
+  const { plan, has } = usePlan();
+  const zohoOk = has("zoho");
   const params = useSearchParams();
   const [toast, setToast] = useState<string | null>(null);
   const [cat, setCat] = useState("All");
@@ -73,14 +78,16 @@ function Integrations() {
               <p className="font-bold text-lg">Zoho Books</p>
               <p className="text-sm text-mute">Estimates go to Zoho Books with customer, HSN and GST, so your accountant gets the financial reports there.</p>
             </div>
-            {status?.connected ? <Pill tone="ok">Connected</Pill> : <Pill tone={status?.configured ? "warn" : "gray"}>{status?.configured ? "Not connected" : "Demo mode"}</Pill>}
+            {!zohoOk ? <Pill tone="navy">Professional plan</Pill> : status?.connected ? <Pill tone="ok">Connected</Pill> : <Pill tone={status?.configured ? "warn" : "gray"}>{status?.configured ? "Not connected" : "Demo mode"}</Pill>}
           </div>
           <div className="grid grid-cols-3 gap-3 mt-5 text-center">
             <div className="rounded-xl bg-soft p-3"><p className="text-2xl font-bold tnum">{est.length}</p><p className="text-xs text-mute">Estimates</p></div>
             <div className="rounded-xl bg-soft p-3"><p className="text-2xl font-bold tnum">{synced}</p><p className="text-xs text-mute">Synced</p></div>
             <div className="rounded-xl bg-soft p-3"><p className="text-2xl font-bold tnum">{est.length - synced}</p><p className="text-xs text-mute">Waiting</p></div>
           </div>
-          <div className="flex flex-wrap gap-2 mt-5">
+          {!zohoOk ? <div className="mt-5"><UpgradeNote feature="zoho" /></div> : <>
+          <p className="text-xs text-mute mt-4">Included in your {plan.name} plan. Each shop signs in with its own Zoho account; ParchiPe never sees the Zoho password.</p>
+          <div className="flex flex-wrap gap-2 mt-3">
             {status?.connected ? (
               <>
                 <p className="text-sm flex-1 self-center">Organization: <b>{status.orgName}</b></p>
@@ -91,7 +98,9 @@ function Integrations() {
             )}
             <a href="/app/estimates" className="inline-flex items-center gap-2 rounded-[10px] px-4 min-h-[42px] font-semibold border border-line hover:bg-soft">Open estimates</a>
           </div>
+          {status?.connected && status.india === false && <p className="text-xs text-warn mt-3">This Zoho organisation is not on Indian GST. Estimates will sync without GSTIN and HSN.</p>}
           {!status?.configured && <p className="text-xs text-mute mt-3">Demo mode: syncing shows how it works but sends nothing. It switches to real Zoho Books when the Zoho app keys are added on the server.</p>}
+          </>}
         </Card>
 
         <Card className="p-6">
@@ -129,7 +138,7 @@ function Integrations() {
                 <p className="font-semibold">{p.name}</p>
                 <Pill tone={STATUS[p.status].tone}>{p.status === "live" || p.status === "available" ? <><Check size={12} className="inline mr-0.5" />{STATUS[p.status].label}</> : <><Clock size={12} className="inline mr-0.5" />{STATUS[p.status].label}</>}</Pill>
               </div>
-              <p className="text-xs text-mute mt-0.5">{p.category}</p>
+              <p className="text-xs text-mute mt-0.5">{p.category} · {p.plan ? `${planById(p.plan).name} plan and up` : "All plans"}</p>
               <p className="text-sm mt-2">{p.what}</p>
             </div>
           </Card>

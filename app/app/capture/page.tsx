@@ -7,6 +7,7 @@ import { Parchi } from "@/components/Parchi";
 import { Card, PageHeader, cls } from "@/components/ui";
 import { compressImage } from "@/lib/export";
 import { ocrRead } from "@/lib/ocr";
+import { usePlan } from "@/lib/zoho-client";
 import { useStore, type ReadResult } from "@/lib/store";
 import type { SampleId } from "@/lib/types";
 
@@ -26,6 +27,7 @@ export default function Capture() {
   const [drag, setDrag] = useState(false);
   const [sample, setSample] = useState<SampleId>("kirana");
   const [note, setNote] = useState("");
+  const aiOk = usePlan().has("aiReader");
   const finish = useRef(finishReading);
   finish.current = finishReading;
 
@@ -72,6 +74,7 @@ export default function Capture() {
       else if (label.startsWith("recognizing")) setNote(`Reading on this device (free)… ${Math.round(p * 100)}%`);
     }).catch(() => null);
     if (local && !local.unsure) { setNote(""); return { ...local, by: "ocr" }; }
+    if (!aiOk) { setNote(""); return local?.lines.length ? { ...local, by: "ocr" } : null; } // AI reader is a Professional feature
     setNote(local ? "Handwriting is hard to read here. Asking the AI reader…" : "Asking the AI reader…");
     const ai = await fetch("/api/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) })
       .then((r) => (r.ok ? (r.json() as Promise<ReadResult>) : null)).catch(() => null);

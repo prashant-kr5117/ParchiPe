@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { Logo } from "./Logo";
 import { cls } from "./ui";
+import { planById } from "@/lib/plans";
 import { useStore } from "@/lib/store";
 import { t, type Key } from "@/lib/i18n";
 
@@ -82,10 +83,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         ))}
       </div>
-      <div className="m-3 p-4 rounded-xl bg-white/8 text-white">
-        <p className="text-sm font-semibold">Phase 1 demo</p>
-        <p className="text-xs text-white/60 mt-1">Sample data, saved in this browser. The AI reader is simulated.</p>
-      </div>
+      <Link href="/app/settings#plan" className="block m-3 p-4 rounded-xl bg-white/8 text-white hover:bg-white/12">
+        <p className="text-xs text-white/60">Your plan</p>
+        <p className="text-sm font-semibold">{planById(state.business.plan).name}</p>
+        <p className="text-xs text-teal mt-1">{state.business.plan === "enterprise" ? "See plan details" : "Compare or upgrade"}</p>
+      </Link>
     </nav>
   );
 
