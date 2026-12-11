@@ -6,6 +6,7 @@ import { Camera, Check, FileText, LoaderCircle, Upload } from "lucide-react";
 import { Parchi } from "@/components/Parchi";
 import { Card, PageHeader, cls } from "@/components/ui";
 import { compressImage } from "@/lib/export";
+import { ocrRead } from "@/lib/ocr";
 import { useStore, type ReadResult } from "@/lib/store";
 import type { SampleId } from "@/lib/types";
 
@@ -24,6 +25,7 @@ export default function Capture() {
   const [err, setErr] = useState("");
   const [drag, setDrag] = useState(false);
   const [sample, setSample] = useState<SampleId>("kirana");
+  const [note, setNote] = useState("");
   const finish = useRef(finishReading);
   finish.current = finishReading;
 
@@ -54,13 +56,29 @@ export default function Capture() {
     if (f.size > 15 * 1024 * 1024) return setErr("That file is over 15 MB. Please choose a smaller photo.");
     try {
       const image = await compressImage(f);
-      scan.current = fetch("/api/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) })
-        .then((r) => (r.ok ? (r.json() as Promise<ReadResult>) : null)).catch(() => null);
+      scan.current = readPhoto(image);
       const id = addDoc({ source, sample, image, name: f.name });
       setBusy({ id, image, sample });
     } catch (e) {
       setErr((e as Error).message);
     }
+  }
+
+  /** Free on-device reading first; the AI reader (credits) only when the free one is unsure. */
+  async function readPhoto(image: string): Promise<ReadResult | null> {
+    setNote("Reading on this device (free)…");
+    const local = await ocrRead(image, (p, label) => {
+      if (label.startsWith("loading")) setNote("Getting the Hindi + English reader ready (first time only)…");
+      else if (label.startsWith("recognizing")) setNote(`Reading on this device (free)… ${Math.round(p * 100)}%`);
+    }).catch(() => null);
+    if (local && !local.unsure) { setNote(""); return { ...local, by: "ocr" }; }
+    setNote(local ? "Handwriting is hard to read here. Asking the AI reader…" : "Asking the AI reader…");
+    const ai = await fetch("/api/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) })
+      .then((r) => (r.ok ? (r.json() as Promise<ReadResult>) : null)).catch(() => null);
+    setNote("");
+    if (ai?.lines.length) return { ...ai, by: "ai" };
+    if (local?.lines.length) return { ...local, by: "ocr" }; // AI not switched on: keep what we could read
+    return null;
   }
 
   function readSample() {
@@ -86,7 +104,8 @@ export default function Capture() {
                 <span className={cls("font-medium", stage < i && "text-mute")}>{s}</span>
               </li>
             ))}
-            <li className="text-xs text-mute pt-2">Demo: the AI reader is simulated and returns the sample parchi&apos;s lines. Matching against your item list is real.</li>
+            {note && <li className="text-sm text-teal-dark font-medium pt-2 flex items-center gap-2"><LoaderCircle size={14} className="animate-spin" />{note}</li>}
+            {!busy.image && <li className="text-xs text-mute pt-2">Sample parchi: lines come from the sample. Matching against your item list is real.</li>}
           </ol>
         </Card>
       </div>

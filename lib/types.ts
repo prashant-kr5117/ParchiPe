@@ -55,7 +55,7 @@ export interface Doc {
   partyHint?: string; // party name as read from the parchi
   lines: DocLine[];
   billId?: string;
-  readBy?: "ai" | "sample";
+  readBy?: "ai" | "ocr" | "sample";
 }
 
 export interface BillLine {

@@ -7,7 +7,7 @@ import { similarity } from "./match";
 import { matchLine } from "./match";
 import type { Bill, BillLine, BillType, Business, Doc, DocLine, Item, Lang, Member, Party, SampleId, State, Unit, ZohoSync } from "./types";
 
-export interface ReadResult { party?: string; lines: { raw: string; qty: number; unit: Unit; rate: number; confidence: number }[] }
+export interface ReadResult { by?: "ai" | "ocr"; party?: string; lines: { raw: string; qty: number; unit: Unit; rate: number; confidence: number }[] }
 
 /**
  * Demo data store. Everything lives in the browser (localStorage) so the prototype runs with no backend.
@@ -104,7 +104,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }),
 
     finishReadingWith: (docId, r) => mapDoc(docId, (d, s) => ({
-      ...d, status: "review", readBy: "ai", partyHint: r.party, partyId: guessParty(r.party, s.parties),
+      ...d, status: "review", readBy: r.by ?? "ai", partyHint: r.party, partyId: guessParty(r.party, s.parties),
       lines: r.lines.map((l, i) => {
         const m = matchLine(l.raw, l.unit, l.rate, s.items);
         return { id: `${d.id}-l${i}`, raw: l.raw, qty: l.qty, unit: l.unit, rate: l.rate, confidence: l.confidence, itemId: m.itemId, status: m.status, reasons: m.reasons, approved: m.status === "exact" };
