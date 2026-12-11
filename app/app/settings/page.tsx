@@ -1,0 +1,93 @@
+"use client";
+
+import { useState } from "react";
+import { RefreshCw, Trash2, UserPlus } from "lucide-react";
+import { Button, Card, Field, PageHeader, Pill, Toast } from "@/components/ui";
+import { STATES, validateGstin } from "@/lib/gst";
+import { uid, useStore } from "@/lib/store";
+import type { Business, Member } from "@/lib/types";
+
+export default function Settings() {
+  const { state, updateBusiness, addMember, removeMember, reset } = useStore();
+  const [b, setB] = useState<Business>(state.business);
+  const [toast, setToast] = useState<string | null>(null);
+  const [m, setM] = useState({ name: "", phone: "", role: "Staff" as Member["role"] });
+  const g = validateGstin(b.gstin);
+  const set = (p: Partial<Business>) => setB({ ...b, ...p });
+
+  return (
+    <div className="max-w-4xl">
+      <PageHeader title="Settings" sub="Your business details print on every bill." />
+
+      <form onSubmit={(e) => {
+        e.preventDefault();
+        if (!b.gstin || !g.ok) { setToast("Please fix the GSTIN first"); return; }
+        updateBusiness({ ...b, stateCode: g.stateCode ?? b.stateCode, state: STATES[g.stateCode ?? b.stateCode] ?? b.state });
+        setToast("Business details saved");
+      }}>
+        <Card className="p-5 sm:p-6">
+          <p className="font-bold text-lg">Business profile</p>
+          <div className="grid sm:grid-cols-2 gap-4 mt-4">
+            <Field label="Business name"><input id="s-name" className="field" value={b.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+            <Field label="GSTIN" hint={<span className={g.ok ? "text-ok" : "text-bad"}>{g.message}</span>}><input id="s-gstin" className="field uppercase" maxLength={15} value={b.gstin} onChange={(e) => set({ gstin: e.target.value.toUpperCase() })} /></Field>
+            <Field label="Address"><input id="s-addr" className="field" value={b.address} onChange={(e) => set({ address: e.target.value })} /></Field>
+            <Field label="Phone"><input id="s-phone" className="field" value={b.phone} onChange={(e) => set({ phone: e.target.value })} /></Field>
+            <Field label="Email"><input id="s-email" type="email" className="field" value={b.email} onChange={(e) => set({ email: e.target.value })} /></Field>
+            <Field label="UPI ID (printed on bills)"><input id="s-upi" className="field" value={b.upiId} onChange={(e) => set({ upiId: e.target.value })} /></Field>
+            <Field label="Bank name"><input id="s-bank" className="field" value={b.bankName} onChange={(e) => set({ bankName: e.target.value })} /></Field>
+            <Field label="Account number"><input id="s-acc" className="field" value={b.bankAccount} onChange={(e) => set({ bankAccount: e.target.value })} /></Field>
+            <Field label="IFSC"><input id="s-ifsc" className="field uppercase" value={b.ifsc} onChange={(e) => set({ ifsc: e.target.value.toUpperCase() })} /></Field>
+            <Field label="Terms on bill"><input id="s-terms" className="field" value={b.terms} onChange={(e) => set({ terms: e.target.value })} /></Field>
+          </div>
+        </Card>
+
+        <Card className="p-5 sm:p-6 mt-5">
+          <p className="font-bold text-lg">Bill numbering and printing</p>
+          <div className="grid sm:grid-cols-2 gap-4 mt-4">
+            <Field label="Tax invoice prefix" hint={`Next: ${b.invoicePrefix}${String(b.nextInvoice).padStart(4, "0")}`}><input id="s-ip" className="field" value={b.invoicePrefix} onChange={(e) => set({ invoicePrefix: e.target.value })} /></Field>
+            <Field label="Next invoice number"><input id="s-in" type="number" min={1} className="field" value={b.nextInvoice} onChange={(e) => set({ nextInvoice: Number(e.target.value) })} /></Field>
+            <Field label="Estimate prefix" hint={`Next: ${b.estimatePrefix}${String(b.nextEstimate).padStart(4, "0")}`}><input id="s-ep" className="field" value={b.estimatePrefix} onChange={(e) => set({ estimatePrefix: e.target.value })} /></Field>
+            <Field label="Default print size">
+              <select id="s-print" className="field" value={b.printSize} onChange={(e) => set({ printSize: e.target.value as Business["printSize"] })}><option value="A4">A4</option><option value="80mm">Thermal 80 mm</option></select>
+            </Field>
+          </div>
+        </Card>
+        <div className="mt-4 flex justify-end"><Button>Save changes</Button></div>
+      </form>
+
+      <Card className="p-5 sm:p-6 mt-5">
+        <p className="font-bold text-lg">Team</p>
+        <p className="text-sm text-mute">Phase 1 allows up to 3 users. Owners can change settings; staff can scan and bill.</p>
+        <ul className="mt-4 divide-y divide-line">
+          {state.members.map((x) => (
+            <li key={x.id} className="flex items-center gap-3 py-3">
+              <span className="size-10 rounded-xl bg-teal-50 text-teal-dark font-bold grid place-items-center">{x.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}</span>
+              <div className="flex-1"><p className="font-semibold">{x.name}</p><p className="text-xs text-mute">+91 {x.phone}</p></div>
+              <Pill tone={x.role === "Owner" ? "navy" : "gray"}>{x.role}</Pill>
+              {x.role !== "Owner" && <button onClick={() => removeMember(x.id)} className="size-9 grid place-items-center rounded-lg text-mute hover:text-bad hover:bg-soft" aria-label={`Remove ${x.name}`}><Trash2 size={16} /></button>}
+            </li>
+          ))}
+        </ul>
+        {state.members.length < 3 && (
+          <form className="grid sm:grid-cols-[1fr_1fr_140px_auto] gap-3 mt-3 items-end" onSubmit={(e) => {
+            e.preventDefault();
+            if (!m.name.trim() || !/^[6-9]\d{9}$/.test(m.phone.replace(/\D/g, ""))) { setToast("Enter a name and a 10-digit mobile"); return; }
+            addMember({ id: uid("m"), ...m, name: m.name.trim() }); setM({ name: "", phone: "", role: "Staff" }); setToast("Invite sent (demo)");
+          }}>
+            <Field label="Name"><input id="m-name" className="field" value={m.name} onChange={(e) => setM({ ...m, name: e.target.value })} /></Field>
+            <Field label="Mobile"><input id="m-phone" className="field" inputMode="tel" value={m.phone} onChange={(e) => setM({ ...m, phone: e.target.value })} /></Field>
+            <Field label="Role"><select id="m-role" className="field" value={m.role} onChange={(e) => setM({ ...m, role: e.target.value as Member["role"] })}><option>Staff</option><option>Accountant</option></select></Field>
+            <Button variant="secondary"><UserPlus size={16} />Invite</Button>
+          </form>
+        )}
+      </Card>
+
+      <Card className="p-5 sm:p-6 mt-5 border-bad/30">
+        <p className="font-bold text-lg">Demo data</p>
+        <p className="text-sm text-mute">Everything in this prototype is saved in this browser. Reset to start again with the sample shop.</p>
+        <Button variant="danger" className="mt-3" onClick={() => { if (window.confirm("Reset all demo data? Your changes in this browser will be lost.")) { reset(); setTimeout(() => location.reload(), 50); } }}><RefreshCw size={16} />Reset demo data</Button>
+      </Card>
+      <Toast msg={toast} onDone={() => setToast(null)} />
+    </div>
+  );
+}

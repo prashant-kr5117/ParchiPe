@@ -1,0 +1,232 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { normalize, rematch } from "./match";
+import { buildReviewDoc, seedState, todayISO } from "./seed";
+import { similarity } from "./match";
+import type { Bill, BillLine, BillType, Business, Doc, DocLine, Item, Lang, Member, Party, SampleId, State } from "./types";
+
+/**
+ * Demo data store. Everything lives in the browser (localStorage) so the prototype runs with no backend.
+ * Each action here maps to one API call in the real product (see the architecture plan).
+ */
+
+const KEY = "parchipe-demo-v1";
+const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+function load(): State {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return JSON.parse(raw) as State;
+  } catch {}
+  return seedState();
+}
+
+export function guessParty(hint: string | undefined, parties: Party[]) {
+  if (!hint) return undefined;
+  const n = normalize(hint);
+  const best = parties
+    .map((p) => ({ p, s: similarity(n, normalize(p.name)) }))
+    .sort((a, b) => b.s - a.s)[0];
+  return best && best.s > 0.5 ? best.p.id : undefined;
+}
+
+interface Api {
+  state: State;
+  ready: boolean;
+  setLang(l: Lang): void;
+  addDoc(input: { source: Doc["source"]; sample: SampleId; image?: string; name: string }): string;
+  finishReading(docId: string): void;
+  updateLine(docId: string, lineId: string, patch: Partial<DocLine>): void;
+  chooseItem(docId: string, lineId: string, itemId: string): void;
+  approveLine(docId: string, lineId: string, approved: boolean): void;
+  approveAllExact(docId: string): void;
+  removeLine(docId: string, lineId: string): void;
+  setDocParty(docId: string, partyId: string): void;
+  deleteDoc(docId: string): void;
+  billFromDoc(docId: string, type: BillType): string | undefined;
+  createBill(input: { type: BillType; partyId: string; date: string; lines: BillLine[] }): string;
+  convertToInvoice(billId: string): string | undefined;
+  cancelBill(billId: string): void;
+  upsertItem(item: Item): void;
+  deleteItem(id: string): void;
+  importItems(items: Item[]): number;
+  upsertParty(p: Party): void;
+  updateBusiness(b: Partial<Business>): void;
+  addMember(m: Member): void;
+  removeMember(id: string): void;
+  reset(): void;
+}
+
+const Ctx = createContext<Api | null>(null);
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<State>(() => seedState());
+  const [ready, setReady] = useState(false);
+  const first = useRef(true);
+
+  useEffect(() => {
+    setState(load());
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (first.current) { first.current = false; return; }
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage full: keep working in memory */ }
+  }, [state, ready]);
+
+  const mapDoc = useCallback((docId: string, f: (d: Doc, s: State) => Doc) => {
+    setState((s) => ({ ...s, docs: s.docs.map((d) => (d.id === docId ? f(d, s) : d)) }));
+  }, []);
+
+  const api = useMemo<Api>(() => ({
+    state, ready,
+    setLang: (lang) => setState((s) => ({ ...s, lang })),
+
+    addDoc: ({ source, sample, image, name }) => {
+      const id = uid("d");
+      setState((s) => ({
+        ...s,
+        docs: [{ id, name, createdAt: new Date().toISOString(), source, sample, image, status: "processing", lines: [] }, ...s.docs],
+      }));
+      return id;
+    },
+
+    finishReading: (docId) => mapDoc(docId, (d, s) => {
+      const built = buildReviewDoc(d.id, d.sample, s.items, d.createdAt);
+      return { ...d, status: "review", partyHint: built.partyHint, partyId: guessParty(built.partyHint, s.parties), lines: built.lines };
+    }),
+
+    updateLine: (docId, lineId, patch) => mapDoc(docId, (d, s) => ({
+      ...d,
+      lines: d.lines.map((l) => {
+        if (l.id !== lineId) return l;
+        const next = { ...l, ...patch };
+        if (("rate" in patch || "unit" in patch) && next.itemId && l.reasons[0] !== "Chosen by you") return rematch(next, s.items);
+        return next;
+      }),
+    })),
+
+    chooseItem: (docId, lineId, itemId) => mapDoc(docId, (d) => ({
+      ...d,
+      lines: d.lines.map((l) => (l.id === lineId ? { ...l, itemId, status: "exact", reasons: ["Chosen by you", "Saved as a match for next time"], approved: true } : l)),
+    })),
+
+    approveLine: (docId, lineId, approved) => mapDoc(docId, (d) => ({
+      ...d, lines: d.lines.map((l) => (l.id === lineId ? { ...l, approved } : l)),
+    })),
+
+    approveAllExact: (docId) => mapDoc(docId, (d) => ({
+      ...d, lines: d.lines.map((l) => (l.status === "exact" ? { ...l, approved: true } : l)),
+    })),
+
+    removeLine: (docId, lineId) => mapDoc(docId, (d) => ({ ...d, lines: d.lines.filter((l) => l.id !== lineId) })),
+
+    setDocParty: (docId, partyId) => mapDoc(docId, (d) => ({ ...d, partyId })),
+
+    deleteDoc: (docId) => setState((s) => ({ ...s, docs: s.docs.filter((d) => d.id !== docId) })),
+
+    // These three compute from the current state directly so they can return the new bill's id at once.
+    billFromDoc: (docId, type) => {
+      const s = state;
+      const doc = s.docs.find((d) => d.id === docId);
+      if (!doc || !doc.partyId) return undefined;
+      const lines = doc.lines.filter((l) => l.approved && l.itemId);
+      if (!lines.length) return undefined;
+      const billId = uid("b");
+      // learn: remember the written text as an alias of the item the person chose
+      const items = s.items.map((it) => {
+        const learned = lines.filter((l) => l.itemId === it.id && l.reasons[0] === "Chosen by you").map((l) => l.raw)
+          .filter((raw) => !it.aliases.some((a) => normalize(a) === normalize(raw)));
+        return learned.length ? { ...it, aliases: [...it.aliases, ...learned] } : it;
+      });
+      const billLines: BillLine[] = lines.map((l) => {
+        const it = items.find((i) => i.id === l.itemId)!;
+        return { itemId: it.id, name: it.name, hsn: it.hsn, qty: l.qty, unit: l.unit, rate: l.rate, gst: it.gst };
+      });
+      const b = s.business;
+      const number = type === "invoice" ? `${b.invoicePrefix}${String(b.nextInvoice).padStart(4, "0")}` : `${b.estimatePrefix}${String(b.nextEstimate).padStart(4, "0")}`;
+      const bill: Bill = { id: billId, number, type, date: todayISO(), partyId: doc.partyId, lines: billLines, docId, status: "final" };
+      setState({
+        ...s, items,
+        business: { ...b, nextInvoice: b.nextInvoice + (type === "invoice" ? 1 : 0), nextEstimate: b.nextEstimate + (type === "estimate" ? 1 : 0) },
+        bills: [bill, ...s.bills],
+        docs: s.docs.map((d) => (d.id === docId ? { ...d, status: "billed", billId } : d)),
+      });
+      return billId;
+    },
+
+    createBill: ({ type, partyId, date, lines }) => {
+      const s = state;
+      const id = uid("b");
+      const b = s.business;
+      const number = type === "invoice" ? `${b.invoicePrefix}${String(b.nextInvoice).padStart(4, "0")}` : `${b.estimatePrefix}${String(b.nextEstimate).padStart(4, "0")}`;
+      setState({
+        ...s,
+        business: { ...b, nextInvoice: b.nextInvoice + (type === "invoice" ? 1 : 0), nextEstimate: b.nextEstimate + (type === "estimate" ? 1 : 0) },
+        bills: [{ id, number, type, date, partyId, lines, status: "final" }, ...s.bills],
+      });
+      return id;
+    },
+
+    convertToInvoice: (billId) => {
+      const s = state;
+      const est = s.bills.find((x) => x.id === billId);
+      if (!est || est.type !== "estimate") return undefined;
+      if (est.convertedTo) return est.convertedTo;
+      const id = uid("b");
+      const b = s.business;
+      const inv: Bill = { ...est, id, type: "invoice", number: `${b.invoicePrefix}${String(b.nextInvoice).padStart(4, "0")}`, date: todayISO(), convertedFrom: est.id, convertedTo: undefined };
+      setState({
+        ...s,
+        business: { ...b, nextInvoice: b.nextInvoice + 1 },
+        bills: [inv, ...s.bills.map((x) => (x.id === billId ? { ...x, convertedTo: id } : x))],
+      });
+      return id;
+    },
+
+    cancelBill: (billId) => setState((s) => ({ ...s, bills: s.bills.map((b) => (b.id === billId ? { ...b, status: "cancelled" } : b)) })),
+
+    upsertItem: (item) => setState((s) => ({
+      ...s, items: s.items.some((i) => i.id === item.id) ? s.items.map((i) => (i.id === item.id ? item : i)) : [item, ...s.items],
+    })),
+
+    deleteItem: (id) => setState((s) => ({ ...s, items: s.items.filter((i) => i.id !== id) })),
+
+    importItems: (list) => {
+      setState((s) => {
+        const bySku = new Map(s.items.map((i) => [i.sku.toUpperCase(), i]));
+        list.forEach((it) => {
+          const ex = bySku.get(it.sku.toUpperCase());
+          bySku.set(it.sku.toUpperCase(), ex ? { ...ex, ...it, id: ex.id, aliases: ex.aliases } : it);
+        });
+        return { ...s, items: [...bySku.values()] };
+      });
+      return list.length;
+    },
+
+    upsertParty: (p) => setState((s) => ({
+      ...s, parties: s.parties.some((x) => x.id === p.id) ? s.parties.map((x) => (x.id === p.id ? p : x)) : [p, ...s.parties],
+    })),
+
+    updateBusiness: (b) => setState((s) => ({ ...s, business: { ...s.business, ...b } })),
+    addMember: (m) => setState((s) => ({ ...s, members: [...s.members, m] })),
+    removeMember: (id) => setState((s) => ({ ...s, members: s.members.filter((m) => m.id !== id) })),
+
+    reset: () => {
+      try { localStorage.removeItem(KEY); } catch {}
+      setState(seedState());
+    },
+  }), [state, ready, mapDoc]);
+
+  return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+}
+
+export function useStore() {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useStore must be used inside StoreProvider");
+  return c;
+}
+
+export { uid };
