@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  BarChart3, Bell, FileText, LayoutDashboard, LoaderCircle, LogOut, Menu, Package, Plug, Receipt, ScanLine, Search, Settings, Users, X,
+  BarChart3, Bell, ClipboardList, FileText, LayoutDashboard, LoaderCircle, LogOut, Menu, Package, Plug, Receipt, ScanLine, Search, Settings, Users, X,
 } from "lucide-react";
 import { Logo } from "./Logo";
 import { cls } from "./ui";
@@ -15,6 +15,7 @@ const NAV: { group: Key; links: { href: string; key: Key; icon: typeof LayoutDas
   { group: "work", links: [
     { href: "/app", key: "dashboard", icon: LayoutDashboard },
     { href: "/app/capture", key: "capture", icon: ScanLine },
+    { href: "/app/estimates", key: "estimates", icon: ClipboardList },
     { href: "/app/documents", key: "documents", icon: FileText, badge: "review" },
     { href: "/app/bills", key: "bills", icon: Receipt },
   ] },
@@ -31,7 +32,7 @@ const NAV: { group: Key; links: { href: string; key: Key; icon: typeof LayoutDas
 
 const MOBILE: { href: string; key: Key; icon: typeof LayoutDashboard }[] = [
   { href: "/app", key: "dashboard", icon: LayoutDashboard },
-  { href: "/app/documents", key: "documents", icon: FileText },
+  { href: "/app/estimates", key: "estimates", icon: ClipboardList },
   { href: "/app/capture", key: "capture", icon: ScanLine },
   { href: "/app/bills", key: "bills", icon: Receipt },
   { href: "/app/items", key: "items", icon: Package },

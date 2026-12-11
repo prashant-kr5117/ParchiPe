@@ -8,6 +8,7 @@ import { billTotals, money, money0 } from "@/lib/gst";
 import { t } from "@/lib/i18n";
 import { todayISO } from "@/lib/seed";
 import { useStore } from "@/lib/store";
+import { EstimatePanel } from "@/components/EstimatePanel";
 
 export default function Dashboard() {
   const { state } = useStore();
@@ -93,6 +94,8 @@ export default function Dashboard() {
         <Stat label="Today" value={money0(d.todaySales)} sub={`${d.todayCount} ${d.todayCount === 1 ? "bill" : "bills"} made today`} tone="ok" icon={<Clock size={18} />} />
         <Stat label="Open estimates" value={String(d.openEst.length)} sub="Not yet made pakka" tone="warn" icon={<FileText size={18} />} />
       </div>
+
+      <EstimatePanel />
 
       <div className="grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-5 mt-5">
         <Card className="p-5">

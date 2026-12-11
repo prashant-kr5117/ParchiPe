@@ -87,7 +87,8 @@ export default function Review() {
           {doc.image
             ? <img src={doc.image} alt="Uploaded parchi" className="w-full rounded-lg border border-line" />
             : <Parchi sample={doc.sample} highlight={active} className="w-full h-auto" />}
-          {doc.image && <p className="text-xs text-mute mt-2">Demo: lines below come from the sample reader, not from this photo.</p>}
+          {doc.image && doc.readBy !== "ai" && <p className="text-xs text-mute mt-2">Demo: the AI reader is not switched on yet, so the lines below come from a sample parchi, not from this photo.</p>}
+          {doc.readBy === "ai" && <p className="text-xs text-ok mt-2">Read by AI from this photo. Check the highlighted lines.</p>}
         </Card>
 
         <div className="space-y-4 min-w-0">

@@ -22,6 +22,8 @@ export interface Party {
   stateCode: string;
   phone?: string;
   address?: string;
+  legalName?: string;
+  gstStatus?: string;
 }
 
 export type MatchStatus = "exact" | "possible" | "unmatched";
@@ -53,6 +55,7 @@ export interface Doc {
   partyHint?: string; // party name as read from the parchi
   lines: DocLine[];
   billId?: string;
+  readBy?: "ai" | "sample";
 }
 
 export interface BillLine {
@@ -78,6 +81,15 @@ export interface Bill {
   status: "final" | "cancelled";
   convertedTo?: string; // estimate -> invoice id
   convertedFrom?: string;
+  zoho?: ZohoSync;
+}
+
+export interface ZohoSync {
+  status: "synced" | "error" | "demo";
+  id?: string;
+  number?: string;
+  at: string;
+  error?: string;
 }
 
 export interface Business {

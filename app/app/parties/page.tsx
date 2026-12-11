@@ -7,6 +7,7 @@ import { Pencil, Plus, Search, Users } from "lucide-react";
 import { Button, Card, Empty, Field, Modal, PageHeader, Pill, Toast, cls } from "@/components/ui";
 import { STATES, billTotals, money, validateGstin } from "@/lib/gst";
 import { uid, useStore } from "@/lib/store";
+import { GstinFetch } from "@/components/GstinFetch";
 import type { Party } from "@/lib/types";
 
 export default function PartiesPage() {
@@ -103,6 +104,7 @@ function PartyForm({ party, onSave }: { party: Party; onSave(p: Party): void }) 
       <Field label="GSTIN (optional)" hint={<span className={g.ok ? "text-ok" : "text-bad"}>{g.message}</span>}>
         <input id="pt-gstin" className="field uppercase tracking-wide" maxLength={15} value={f.gstin ?? ""} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} />
       </Field>
+      {g.stateCode && <GstinFetch gstin={f.gstin ?? ""} onResult={(i) => setF({ ...f, name: f.name || i.tradeName || i.legalName, legalName: i.legalName, gstStatus: i.status, address: f.address || i.address, stateCode: i.stateCode, state: i.state })} />}
       <Field label="State" hint="Filled from the GSTIN when there is one.">
         <select id="pt-state" className="field" disabled={!!g.stateCode} value={g.stateCode ?? f.stateCode} onChange={(e) => setF({ ...f, stateCode: e.target.value, state: STATES[e.target.value] })}>
           {Object.entries(STATES).map(([c, n]) => <option key={c} value={c}>{c} · {n}</option>)}

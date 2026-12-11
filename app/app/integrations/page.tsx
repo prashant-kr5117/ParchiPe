@@ -1,76 +1,148 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Clock, Download } from "lucide-react";
-import { Button, Card, PageHeader, Pill, Toast } from "@/components/ui";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { BadgeCheck, Check, Clock, Download, ExternalLink, Link2, Unplug } from "lucide-react";
+import { Button, Card, PageHeader, Pill, Toast, cls } from "@/components/ui";
 import { billsCSV, download, itemsCSV, tallyXML } from "@/lib/export";
 import { useStore } from "@/lib/store";
+import { useZohoStatus } from "@/lib/zoho-client";
 
-type Integ = { name: string; what: string; how: string };
+type Status = "live" | "available" | "soon" | "later";
+interface Platform { name: string; mark: string; color: string; category: string; what: string; status: Status }
 
-const PHASE2: Integ[] = [
-  { name: "TallyPrime (live)", what: "Approved bills post as sales vouchers automatically.", how: "Small ParchiPe agent on the shop's PC talks to Tally's HTTP server (port 9000). No port is opened to the internet." },
-  { name: "Zoho Books", what: "Estimates and invoices created in Zoho Books.", how: "Zoho Books API v3, OAuth sign-in, India data centre." },
-  { name: "GST e-invoice (IRN + QR)", what: "One tap to get the IRN and signed QR on a tax invoice.", how: "Through a licensed GST Suvidha Provider (GSP) to the government IRP." },
-  { name: "E-way bill", what: "Generate the e-way bill from the same invoice.", how: "Same GSP, enabled once per GSTIN." },
-  { name: "WhatsApp Business", what: "Customers send a parchi photo on WhatsApp and get the bill back.", how: "Meta WhatsApp Business Cloud API with a verified business number." },
-  { name: "Razorpay / UPI links", what: "Payment link on every bill, marked paid automatically.", how: "Razorpay payment links and webhooks." },
+const PLATFORMS: Platform[] = [
+  { name: "Zoho Books", mark: "Z", color: "#E42527", category: "Accounting", what: "Send estimates to Zoho Books for financial reports.", status: "live" },
+  { name: "GSTIN lookup", mark: "GST", color: "#1F4E8C", category: "Government", what: "Fetch a business’s legal name, address and status from its GSTIN.", status: "live" },
+  { name: "Excel / CSV", mark: "XLS", color: "#1D6F42", category: "Export", what: "Bills, estimates and items as spreadsheets.", status: "available" },
+  { name: "Tally (XML file)", mark: "T", color: "#2B3A8C", category: "Accounting", what: "Tax invoices as Tally sales vouchers to import.", status: "available" },
+  { name: "WhatsApp share", mark: "WA", color: "#25D366", category: "Messaging", what: "Send a bill to the customer from your phone.", status: "available" },
+  { name: "TallyPrime (live sync)", mark: "T", color: "#2B3A8C", category: "Accounting", what: "Approved bills post to Tally automatically.", status: "soon" },
+  { name: "GST e-invoice (IRN)", mark: "IRN", color: "#1F4E8C", category: "Government", what: "IRN and signed QR through a GST service provider.", status: "soon" },
+  { name: "E-way bill", mark: "EWB", color: "#1F4E8C", category: "Government", what: "E-way bill from the same invoice.", status: "soon" },
+  { name: "WhatsApp Business", mark: "WA", color: "#25D366", category: "Messaging", what: "Customers send a parchi on WhatsApp, get the bill back.", status: "soon" },
+  { name: "Razorpay / UPI", mark: "₹", color: "#0C2451", category: "Payments", what: "Payment link on every bill.", status: "soon" },
+  { name: "Busy", mark: "B", color: "#6B3FA0", category: "Accounting", what: "Bills into Busy accounting software.", status: "later" },
+  { name: "Marg ERP", mark: "M", color: "#C2410C", category: "Accounting", what: "Bills into Marg ERP.", status: "later" },
+  { name: "Google Drive", mark: "GD", color: "#1A73E8", category: "Storage", what: "Daily backup of bills and parchi photos.", status: "later" },
+  { name: "Open API", mark: "API", color: "#13233F", category: "Developers", what: "Connect any software to ParchiPe.", status: "later" },
 ];
 
-const PHASE3: Integ[] = [
-  { name: "Busy and Marg", what: "Send bills to other popular desktop accounting software.", how: "File import first, agent later." },
-  { name: "Google Drive backup", what: "Daily copy of bills and parchi photos to your Drive.", how: "Google Drive API." },
-  { name: "GSTR-1 data", what: "Monthly sales data in the GSTR-1 format.", how: "Export, or filing through the GSP." },
-  { name: "Open API and webhooks", what: "Connect ParchiPe to any software your business uses.", how: "REST API with keys per business." },
-];
+const STATUS: Record<Status, { label: string; tone: "ok" | "teal" | "gray" | "warn" }> = {
+  live: { label: "Connect now", tone: "ok" },
+  available: { label: "Available", tone: "teal" },
+  soon: { label: "Coming next", tone: "warn" },
+  later: { label: "Planned", tone: "gray" },
+};
 
-export default function Integrations() {
+const ZOHO_MSG: Record<string, string> = {
+  connected: "Zoho Books connected",
+  not_configured: "Zoho is not set up on the server yet. Estimates sync in demo mode for now.",
+  denied: "Zoho sign-in was cancelled",
+  no_org: "No Zoho Books organization found on that account",
+  no_refresh: "Zoho did not give a long-term token. Please connect again.",
+  error: "Could not connect to Zoho Books",
+};
+
+export default function IntegrationsPage() {
+  return <Suspense><Integrations /></Suspense>;
+}
+
+function Integrations() {
   const { state } = useStore();
+  const { status, refresh } = useZohoStatus();
+  const params = useSearchParams();
   const [toast, setToast] = useState<string | null>(null);
-  const [wanted, setWanted] = useState<string[]>([]);
-  const invoices = state.bills.filter((b) => b.type === "invoice" && b.status === "final");
+  const [cat, setCat] = useState("All");
+  useEffect(() => { const z = params.get("zoho"); if (z) setToast(ZOHO_MSG[z] ?? null); }, [params]);
 
-  const now = [
-    { name: "Excel / CSV: bills", what: `All ${state.bills.length} bills with GST split.`, run: () => download("parchipe-bills.csv", billsCSV(state.bills, state.business, state.parties), "text/csv") },
-    { name: "Excel / CSV: items", what: `Your ${state.items.length} items, with learned matches.`, run: () => download("parchipe-items.csv", itemsCSV(state.items), "text/csv") },
-    { name: "Tally XML file", what: `${invoices.length} tax invoices as Tally sales vouchers. Import in Tally: Import → Transactions.`, run: () => download("parchipe-tally-vouchers.xml", tallyXML(state.bills, state.business, state.parties), "application/xml") },
-    { name: "JSON backup", what: "Everything: bills, items, parties and settings.", run: () => download("parchipe-backup.json", JSON.stringify(state, null, 2), "application/json") },
-  ];
+  const est = state.bills.filter((b) => b.type === "estimate" && b.status === "final");
+  const synced = est.filter((b) => b.zoho && b.zoho.status !== "error").length;
+  const cats = ["All", ...new Set(PLATFORMS.map((p) => p.category))];
+  const list = PLATFORMS.filter((p) => cat === "All" || p.category === cat);
 
   return (
     <div>
-      <PageHeader title="Integrations" sub="ParchiPe works on its own: all your data lives here. Integrations only copy approved bills to other software, and they are optional." />
+      <PageHeader title="Integrations" sub="ParchiPe keeps all your data. These platforms receive approved estimates and bills, or bring in business details." />
 
-      <h2 className="font-bold text-lg flex items-center gap-2">Available now <Pill tone="ok">Phase 1</Pill></h2>
-      <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 mt-3">
-        {now.map((c) => (
-          <Card key={c.name} className="p-5 flex flex-col">
-            <p className="font-semibold flex items-center gap-2"><Check size={16} className="text-ok" />{c.name}</p>
-            <p className="text-sm text-mute mt-1 flex-1">{c.what}</p>
-            <Button variant="secondary" className="mt-4" onClick={() => { c.run(); setToast(`${c.name} downloaded`); }}><Download size={16} />Download</Button>
+      <div className="grid lg:grid-cols-2 gap-5">
+        <Card className="p-6">
+          <div className="flex items-start gap-4">
+            <span className="size-12 rounded-xl grid place-items-center text-white font-bold" style={{ background: "#E42527" }}>Z</span>
+            <div className="flex-1">
+              <p className="font-bold text-lg">Zoho Books</p>
+              <p className="text-sm text-mute">Estimates go to Zoho Books with customer, HSN and GST, so your accountant gets the financial reports there.</p>
+            </div>
+            {status?.connected ? <Pill tone="ok">Connected</Pill> : <Pill tone={status?.configured ? "warn" : "gray"}>{status?.configured ? "Not connected" : "Demo mode"}</Pill>}
+          </div>
+          <div className="grid grid-cols-3 gap-3 mt-5 text-center">
+            <div className="rounded-xl bg-soft p-3"><p className="text-2xl font-bold tnum">{est.length}</p><p className="text-xs text-mute">Estimates</p></div>
+            <div className="rounded-xl bg-soft p-3"><p className="text-2xl font-bold tnum">{synced}</p><p className="text-xs text-mute">Synced</p></div>
+            <div className="rounded-xl bg-soft p-3"><p className="text-2xl font-bold tnum">{est.length - synced}</p><p className="text-xs text-mute">Waiting</p></div>
+          </div>
+          <div className="flex flex-wrap gap-2 mt-5">
+            {status?.connected ? (
+              <>
+                <p className="text-sm flex-1 self-center">Organization: <b>{status.orgName}</b></p>
+                <Button variant="secondary" onClick={async () => { await fetch("/api/zoho/status", { method: "DELETE" }); refresh(); setToast("Zoho Books disconnected"); }}><Unplug size={16} />Disconnect</Button>
+              </>
+            ) : (
+              <a href="/api/zoho/connect" className="inline-flex items-center gap-2 rounded-[10px] px-4 min-h-[42px] font-semibold bg-teal text-white hover:bg-teal-dark"><Link2 size={16} />Connect Zoho Books</a>
+            )}
+            <a href="/app/estimates" className="inline-flex items-center gap-2 rounded-[10px] px-4 min-h-[42px] font-semibold border border-line hover:bg-soft">Open estimates</a>
+          </div>
+          {!status?.configured && <p className="text-xs text-mute mt-3">Demo mode: syncing shows how it works but sends nothing. It switches to real Zoho Books when the Zoho app keys are added on the server.</p>}
+        </Card>
+
+        <Card className="p-6">
+          <div className="flex items-start gap-4">
+            <span className="size-12 rounded-xl grid place-items-center text-white font-bold text-sm" style={{ background: "#1F4E8C" }}>GST</span>
+            <div className="flex-1">
+              <p className="font-bold text-lg">GSTIN lookup</p>
+              <p className="text-sm text-mute">Type a GSTIN and ParchiPe fills in the legal name, trade name, address, state and registration status.</p>
+            </div>
+            <Pill tone="ok">On</Pill>
+          </div>
+          <ul className="mt-5 space-y-2 text-sm">
+            <li className="flex gap-2"><BadgeCheck size={16} className="text-ok shrink-0 mt-0.5" />Your business: Settings → Fetch business details</li>
+            <li className="flex gap-2"><BadgeCheck size={16} className="text-ok shrink-0 mt-0.5" />Customers: add or edit a customer, enter GSTIN, Fetch</li>
+            <li className="flex gap-2"><BadgeCheck size={16} className="text-ok shrink-0 mt-0.5" />Check digit and state code verified before any lookup</li>
+          </ul>
+          <div className="flex flex-wrap gap-2 mt-5">
+            <a href="/app/settings" className="inline-flex items-center gap-2 rounded-[10px] px-4 min-h-[42px] font-semibold border border-line hover:bg-soft">Try it in Settings</a>
+          </div>
+        </Card>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 mt-10">
+        <h2 className="font-bold text-lg">All supported platforms</h2>
+        <div className="flex flex-wrap gap-2">
+          {cats.map((c) => <button key={c} onClick={() => setCat(c)} className={cls("px-3 h-9 rounded-lg text-sm font-semibold border", cat === c ? "bg-navy text-white border-navy" : "border-line bg-white hover:bg-soft")}>{c}</button>)}
+        </div>
+      </div>
+      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 mt-4">
+        {list.map((p) => (
+          <Card key={p.name} className="p-5 flex gap-4">
+            <span className="size-11 rounded-xl grid place-items-center text-white font-bold text-xs shrink-0" style={{ background: p.color }}>{p.mark}</span>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-semibold">{p.name}</p>
+                <Pill tone={STATUS[p.status].tone}>{p.status === "live" || p.status === "available" ? <><Check size={12} className="inline mr-0.5" />{STATUS[p.status].label}</> : <><Clock size={12} className="inline mr-0.5" />{STATUS[p.status].label}</>}</Pill>
+              </div>
+              <p className="text-xs text-mute mt-0.5">{p.category}</p>
+              <p className="text-sm mt-2">{p.what}</p>
+            </div>
           </Card>
         ))}
       </div>
-      <p className="text-xs text-mute mt-2">The Tally file is a draft format for testing: try it on a test company first. Ledgers named Sales, CGST, SGST, IGST and Round Off must exist in Tally.</p>
 
-      {[["Coming next", "Phase 2", PHASE2], ["Later", "Phase 3", PHASE3]].map(([title, phase, list]) => (
-        <section key={title as string} className="mt-10">
-          <h2 className="font-bold text-lg flex items-center gap-2">{title as string} <Pill tone="gray">{phase as string}</Pill></h2>
-          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 mt-3">
-            {(list as Integ[]).map((c) => (
-              <Card key={c.name} className="p-5 flex flex-col">
-                <p className="font-semibold flex items-center gap-2"><Clock size={16} className="text-mute" />{c.name}</p>
-                <p className="text-sm mt-1">{c.what}</p>
-                <p className="text-xs text-mute mt-2 flex-1">{c.how}</p>
-                <Button variant={wanted.includes(c.name) ? "primary" : "secondary"} className="mt-4" onClick={() => {
-                  setWanted((w) => (w.includes(c.name) ? w.filter((x) => x !== c.name) : [...w, c.name]));
-                  setToast(wanted.includes(c.name) ? "Removed from your wishlist" : "Noted: we will tell you when it is ready (demo)");
-                }}>{wanted.includes(c.name) ? <><Check size={16} />On your wishlist</> : "I want this"}</Button>
-              </Card>
-            ))}
-          </div>
-        </section>
-      ))}
+      <h2 className="font-bold text-lg mt-10">Download your data</h2>
+      <div className="flex flex-wrap gap-2 mt-3">
+        <Button variant="secondary" onClick={() => download("parchipe-bills.csv", billsCSV(state.bills, state.business, state.parties), "text/csv")}><Download size={16} />Bills (Excel / CSV)</Button>
+        <Button variant="secondary" onClick={() => download("parchipe-items.csv", itemsCSV(state.items), "text/csv")}><Download size={16} />Items (Excel / CSV)</Button>
+        <Button variant="secondary" onClick={() => download("parchipe-tally-vouchers.xml", tallyXML(state.bills, state.business, state.parties), "application/xml")}><Download size={16} />Tally XML</Button>
+        <Button variant="secondary" onClick={() => download("parchipe-backup.json", JSON.stringify(state, null, 2), "application/json")}><ExternalLink size={16} />Full backup (JSON)</Button>
+      </div>
       <Toast msg={toast} onDone={() => setToast(null)} />
     </div>
   );

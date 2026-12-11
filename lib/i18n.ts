@@ -6,6 +6,7 @@ const dict = {
   documents: { en: "Documents", hi: "दस्तावेज़" },
   review: { en: "Review", hi: "जाँच" },
   bills: { en: "Bills", hi: "बिल" },
+  estimates: { en: "Estimates", hi: "एस्टिमेट" },
   newBill: { en: "New bill", hi: "नया बिल" },
   items: { en: "Items", hi: "सामान" },
   parties: { en: "Customers & suppliers", hi: "ग्राहक और सप्लायर" },

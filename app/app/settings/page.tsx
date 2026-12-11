@@ -4,6 +4,7 @@ import { useState } from "react";
 import { RefreshCw, Trash2, UserPlus } from "lucide-react";
 import { Button, Card, Field, PageHeader, Pill, Toast } from "@/components/ui";
 import { STATES, validateGstin } from "@/lib/gst";
+import { GstinFetch } from "@/components/GstinFetch";
 import { uid, useStore } from "@/lib/store";
 import type { Business, Member } from "@/lib/types";
 
@@ -30,6 +31,7 @@ export default function Settings() {
           <div className="grid sm:grid-cols-2 gap-4 mt-4">
             <Field label="Business name"><input id="s-name" className="field" value={b.name} onChange={(e) => set({ name: e.target.value })} /></Field>
             <Field label="GSTIN" hint={<span className={g.ok ? "text-ok" : "text-bad"}>{g.message}</span>}><input id="s-gstin" className="field uppercase" maxLength={15} value={b.gstin} onChange={(e) => set({ gstin: e.target.value.toUpperCase() })} /></Field>
+            <div className="sm:col-span-2"><GstinFetch gstin={b.gstin} onResult={(i) => setB({ ...b, name: i.tradeName || i.legalName || b.name, address: i.address || b.address, stateCode: i.stateCode, state: i.state })} /></div>
             <Field label="Address"><input id="s-addr" className="field" value={b.address} onChange={(e) => set({ address: e.target.value })} /></Field>
             <Field label="Phone"><input id="s-phone" className="field" value={b.phone} onChange={(e) => set({ phone: e.target.value })} /></Field>
             <Field label="Email"><input id="s-email" type="email" className="field" value={b.email} onChange={(e) => set({ email: e.target.value })} /></Field>

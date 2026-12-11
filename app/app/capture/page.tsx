@@ -6,14 +6,17 @@ import { Camera, Check, FileText, LoaderCircle, Upload } from "lucide-react";
 import { Parchi } from "@/components/Parchi";
 import { Card, PageHeader, cls } from "@/components/ui";
 import { compressImage } from "@/lib/export";
-import { useStore } from "@/lib/store";
+import { useStore, type ReadResult } from "@/lib/store";
 import type { SampleId } from "@/lib/types";
 
 const STAGES = ["Cleaning the photo (crop, straighten, contrast)", "Reading text: Hindi and English", "Matching lines to your items", "Checking maths and GST"];
 
 export default function Capture() {
   const router = useRouter();
-  const { addDoc, finishReading } = useStore();
+  const { addDoc, finishReading, finishReadingWith } = useStore();
+  const scan = useRef<Promise<ReadResult | null> | null>(null);
+  const finishAi = useRef(finishReadingWith);
+  finishAi.current = finishReadingWith;
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<{ id: string; image?: string; sample: SampleId } | null>(null);
@@ -28,8 +31,11 @@ export default function Capture() {
     if (!busy) return;
     setStage(0);
     const timers = STAGES.map((_, i) => setTimeout(() => setStage(i + 1), 700 * (i + 1)));
-    const done = setTimeout(() => {
-      finish.current(busy.id);
+    const done = setTimeout(async () => {
+      const r = scan.current ? await scan.current : null;
+      scan.current = null;
+      if (r && r.lines.length) finishAi.current(busy.id, r);
+      else finish.current(busy.id);
       router.push(`/app/review/${busy.id}`);
     }, 700 * STAGES.length + 300);
     return () => { timers.forEach(clearTimeout); clearTimeout(done); };
@@ -48,6 +54,8 @@ export default function Capture() {
     if (f.size > 15 * 1024 * 1024) return setErr("That file is over 15 MB. Please choose a smaller photo.");
     try {
       const image = await compressImage(f);
+      scan.current = fetch("/api/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) })
+        .then((r) => (r.ok ? (r.json() as Promise<ReadResult>) : null)).catch(() => null);
       const id = addDoc({ source, sample, image, name: f.name });
       setBusy({ id, image, sample });
     } catch (e) {

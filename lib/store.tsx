@@ -4,7 +4,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { normalize, rematch } from "./match";
 import { buildReviewDoc, seedState, todayISO } from "./seed";
 import { similarity } from "./match";
-import type { Bill, BillLine, BillType, Business, Doc, DocLine, Item, Lang, Member, Party, SampleId, State } from "./types";
+import { matchLine } from "./match";
+import type { Bill, BillLine, BillType, Business, Doc, DocLine, Item, Lang, Member, Party, SampleId, State, Unit, ZohoSync } from "./types";
+
+export interface ReadResult { party?: string; lines: { raw: string; qty: number; unit: Unit; rate: number; confidence: number }[] }
 
 /**
  * Demo data store. Everything lives in the browser (localStorage) so the prototype runs with no backend.
@@ -37,6 +40,8 @@ interface Api {
   setLang(l: Lang): void;
   addDoc(input: { source: Doc["source"]; sample: SampleId; image?: string; name: string }): string;
   finishReading(docId: string): void;
+  finishReadingWith(docId: string, r: ReadResult): void;
+  setZoho(billId: string, z: ZohoSync): void;
   updateLine(docId: string, lineId: string, patch: Partial<DocLine>): void;
   chooseItem(docId: string, lineId: string, itemId: string): void;
   approveLine(docId: string, lineId: string, approved: boolean): void;
@@ -95,8 +100,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     finishReading: (docId) => mapDoc(docId, (d, s) => {
       const built = buildReviewDoc(d.id, d.sample, s.items, d.createdAt);
-      return { ...d, status: "review", partyHint: built.partyHint, partyId: guessParty(built.partyHint, s.parties), lines: built.lines };
+      return { ...d, status: "review", readBy: "sample", partyHint: built.partyHint, partyId: guessParty(built.partyHint, s.parties), lines: built.lines };
     }),
+
+    finishReadingWith: (docId, r) => mapDoc(docId, (d, s) => ({
+      ...d, status: "review", readBy: "ai", partyHint: r.party, partyId: guessParty(r.party, s.parties),
+      lines: r.lines.map((l, i) => {
+        const m = matchLine(l.raw, l.unit, l.rate, s.items);
+        return { id: `${d.id}-l${i}`, raw: l.raw, qty: l.qty, unit: l.unit, rate: l.rate, confidence: l.confidence, itemId: m.itemId, status: m.status, reasons: m.reasons, approved: m.status === "exact" };
+      }),
+    })),
+
+    setZoho: (billId, z) => setState((s) => ({ ...s, bills: s.bills.map((b) => (b.id === billId ? { ...b, zoho: z } : b)) })),
 
     updateLine: (docId, lineId, patch) => mapDoc(docId, (d, s) => ({
       ...d,

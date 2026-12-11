@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Ban, Check, Copy, MessageCircle, Printer, Receipt } from "lucide-react";
+import { Ban, Check, Copy, LoaderCircle, MessageCircle, Printer, Receipt, RefreshCw } from "lucide-react";
 import { BillDocument } from "@/components/BillDocument";
 import { Button, Card, Empty, LinkButton, Pill, Toast, cls } from "@/components/ui";
 import { billTotals, money } from "@/lib/gst";
 import { useStore } from "@/lib/store";
+import { syncEstimate, useZohoStatus, zohoLabel } from "@/lib/zoho-client";
 
 export default function BillPage() {
   const { id } = useParams<{ id: string }>();
@@ -18,6 +19,8 @@ export default function BillPage() {
   const bill = state.bills.find((b) => b.id === id);
   const [size, setSize] = useState<"A4" | "80mm">(state.business.printSize);
   const [toast, setToast] = useState<string | null>(fresh ? "Bill saved" : null);
+  const { status: zohoStatus } = useZohoStatus();
+  const [syncing, setSyncing] = useState(false);
 
   if (!bill) return <Card><Empty icon={<Receipt />} title="Bill not found" action={<LinkButton href="/app/bills" variant="secondary">All bills</LinkButton>} /></Card>;
 
@@ -49,11 +52,21 @@ export default function BillPage() {
             {converted && <Link href={`/app/bills/${converted.id}`}><Pill tone="ok">Converted to {converted.number}</Pill></Link>}
             {from && <Link href={`/app/bills/${from.id}`}><Pill tone="gray">From estimate {from.number}</Pill></Link>}
             {doc && <Link href={`/app/review/${doc.id}`}><Pill tone="gray">From scanned parchi</Pill></Link>}
+            {bill.type === "estimate" && <Pill tone={zohoLabel(bill.zoho).tone}>Zoho Books: {zohoLabel(bill.zoho).text}</Pill>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           {bill.type === "estimate" && !converted && bill.status === "final" && (
             <Button onClick={() => { const nid = store.convertToInvoice(bill.id); if (nid) router.push(`/app/bills/${nid}?new=1`); }}><Check size={16} />Make pakka bill (tax invoice)</Button>
+          )}
+          {bill.type === "estimate" && bill.status === "final" && (
+            <Button variant="secondary" disabled={syncing} onClick={async () => {
+              setSyncing(true);
+              const z = await syncEstimate(bill, state, zohoStatus);
+              store.setZoho(bill.id, z);
+              setSyncing(false);
+              setToast(z.status === "error" ? z.error ?? "Sync failed" : `Sent to Zoho Books${z.status === "demo" ? " (demo)" : ""}: ${z.number}`);
+            }}>{syncing ? <LoaderCircle size={16} className="animate-spin" /> : <RefreshCw size={16} />}{bill.zoho && bill.zoho.status !== "error" ? "Resync to Zoho" : "Sync to Zoho Books"}</Button>
           )}
           <Button variant="secondary" onClick={share}><MessageCircle size={16} />Share on WhatsApp</Button>
           <Button variant="secondary" onClick={() => window.print()}><Printer size={16} />Print or save PDF</Button>

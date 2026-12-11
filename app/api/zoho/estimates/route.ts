@@ -1,0 +1,51 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { books, open, token } from "@/lib/zoho-server";
+
+interface Payload {
+  number: string; date: string; interstate: boolean;
+  customer: { name: string; gstin?: string };
+  lines: { name: string; hsn: string; qty: number; rate: number; gst: number }[];
+}
+
+type Tax = { tax_id: string; tax_name: string; tax_percentage: number; tax_type: string };
+
+export async function POST(req: NextRequest) {
+  const s = open(req);
+  if (!s) return NextResponse.json({ error: "Zoho Books is not connected" }, { status: 401 });
+  const p = (await req.json()) as Payload;
+  try {
+    const { access_token: at } = await token({ grant_type: "refresh_token", refresh_token: s.refresh });
+
+    // customer: find by name, else create
+    const found = await books<{ contacts: { contact_id: string }[] }>(at, `/contacts?contact_name=${encodeURIComponent(p.customer.name)}`, s.orgId);
+    let customerId = found.contacts[0]?.contact_id;
+    if (!customerId) {
+      const created = await books<{ contact: { contact_id: string } }>(at, "/contacts", s.orgId, {
+        method: "POST",
+        body: JSON.stringify({
+          contact_name: p.customer.name, contact_type: "customer",
+          ...(p.customer.gstin ? { gst_no: p.customer.gstin, gst_treatment: "business_gst" } : { gst_treatment: "consumer" }),
+        }),
+      });
+      customerId = created.contact.contact_id;
+    }
+
+    // GST: tax groups (CGST+SGST) for same state, IGST taxes for other states
+    const { taxes } = await books<{ taxes: Tax[] }>(at, "/settings/taxes", s.orgId);
+    const taxFor = (rate: number) => taxes.find((t) => t.tax_percentage === rate && (p.interstate ? /igst/i.test(t.tax_name) : t.tax_type === "tax_group"))?.tax_id;
+
+    const est = await books<{ estimate: { estimate_id: string; estimate_number: string } }>(at, "/estimates", s.orgId, {
+      method: "POST",
+      body: JSON.stringify({
+        customer_id: customerId, date: p.date, reference_number: p.number,
+        line_items: p.lines.map((l) => {
+          const tax_id = l.gst > 0 ? taxFor(l.gst) : undefined;
+          return { name: l.name, rate: l.rate, quantity: l.qty, hsn_or_sac: l.hsn || undefined, ...(tax_id ? { tax_id } : {}) };
+        }),
+      }),
+    });
+    return NextResponse.json({ id: est.estimate.estimate_id, number: est.estimate.estimate_number });
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 502 });
+  }
+}
