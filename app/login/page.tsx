@@ -1,8 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Phone } from "lucide-react";
+import { useEffect, useState } from "react";
+import { KeyRound, LoaderCircle, Phone } from "lucide-react";
+
+/** Prototype only: no SMS is sent. Swap for Firebase Phone Auth or MSG91 when going live. */
+const DEMO_OTP = "123456";
 import { Logo } from "@/components/Logo";
 import { Parchi } from "@/components/Parchi";
 
@@ -12,6 +15,20 @@ export default function Login() {
   const [step, setStep] = useState<"phone" | "otp">("phone");
   const [otp, setOtp] = useState("");
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [wait, setWait] = useState(0);
+  const [tries, setTries] = useState(0);
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  const send = () => {
+    setBusy(true); setOtp(""); setErr("");
+    setTimeout(() => { setBusy(false); setStep("otp"); setWait(30); }, 900);
+  };
 
   const digits = phone.replace(/\D/g, "");
 
@@ -27,10 +44,14 @@ export default function Login() {
               setErr("");
               if (step === "phone") {
                 if (!/^[6-9]\d{9}$/.test(digits)) return setErr("Enter a 10-digit Indian mobile number.");
-                setStep("otp");
+                send();
               } else {
                 if (!/^\d{6}$/.test(otp)) return setErr("Enter the 6-digit code.");
-                router.push("/app");
+                if (tries >= 4) return setErr("Too many wrong codes. Tap Resend code to get a new one.");
+                if (otp !== DEMO_OTP) { setTries((n) => n + 1); setOtp(""); return setErr("That code is not right. Check the code and try again."); }
+                setBusy(true);
+                try { localStorage.setItem("parchipe-login", JSON.stringify({ phone: digits, at: new Date().toISOString() })); } catch {}
+                setTimeout(() => router.push("/app"), 500);
               }
             }}
           >
@@ -41,19 +62,32 @@ export default function Login() {
                 <span className="label">Mobile number</span>
                 <div className="flex">
                   <span className="inline-flex items-center gap-1 px-3 border border-r-0 border-line rounded-l-[10px] bg-soft text-mute"><Phone size={15} />+91</span>
-                  <input id="phone" inputMode="numeric" autoComplete="tel-national" value={phone} onChange={(e) => setPhone(e.target.value)} className="field rounded-l-none" placeholder="98110 20456" autoFocus />
+                  <input id="phone" inputMode="numeric" autoComplete="tel-national" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} className="field rounded-l-none" placeholder="98110 20456" autoFocus />
                 </div>
               </label>
             ) : (
               <label className="block mt-6">
                 <span className="label">6-digit code</span>
                 <input id="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))} className="field tracking-[0.5em] text-center text-xl" autoFocus />
-                <span className="block text-xs text-mute mt-2">Demo: no SMS is sent. Any 6 digits will work.</span>
               </label>
             )}
+            {step === "otp" && (
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-warn/30 bg-warn-50 p-3 text-sm">
+                <KeyRound size={16} className="text-warn shrink-0 mt-0.5" />
+                <p>Demo mode: no SMS is sent. Your code is <b className="tracking-widest">{DEMO_OTP}</b>.</p>
+              </div>
+            )}
             {err && <p className="text-bad text-sm mt-2" role="alert">{err}</p>}
-            <button className="mt-5 w-full h-12 rounded-xl bg-teal text-white font-semibold hover:bg-teal-dark">{step === "phone" ? "Send code" : "Verify and continue"}</button>
-            {step === "otp" && <button type="button" onClick={() => setStep("phone")} className="mt-3 w-full h-11 rounded-xl font-semibold hover:bg-soft">Change number</button>}
+            <button disabled={busy} className="mt-5 w-full h-12 rounded-xl bg-teal text-white font-semibold hover:bg-teal-dark disabled:opacity-70 inline-flex items-center justify-center gap-2">
+              {busy && <LoaderCircle size={18} className="animate-spin" />}
+              {step === "phone" ? (busy ? "Sending code" : "Send code") : (busy ? "Verifying" : "Verify and continue")}
+            </button>
+            {step === "otp" && (
+              <div className="mt-3 flex gap-2">
+                <button type="button" disabled={wait > 0 || busy} onClick={() => { setTries(0); send(); }} className="flex-1 h-11 rounded-xl font-semibold hover:bg-soft disabled:text-mute disabled:hover:bg-transparent">{wait > 0 ? `Resend code in ${wait}s` : "Resend code"}</button>
+                <button type="button" onClick={() => { setStep("phone"); setErr(""); setOtp(""); }} className="flex-1 h-11 rounded-xl font-semibold hover:bg-soft">Change number</button>
+              </div>
+            )}
             <p className="text-xs text-mute mt-6">By continuing you agree to ParchiPe&apos;s terms and privacy policy.</p>
           </form>
         </div>
