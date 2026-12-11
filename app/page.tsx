@@ -31,7 +31,6 @@ const PLANS = [
 export default function Home() {
   return (
     <div className="bg-white text-ink">
-      <div className="bg-navy text-white text-center text-sm py-2 px-4">ParchiPe is in development. Every screen uses sample data.</div>
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-line">
         <div className="max-w-[1200px] mx-auto px-5 h-16 flex items-center gap-6">
           <Logo />
