@@ -30,7 +30,7 @@ export default function Capture() {
   const { has, plan } = usePlan();
   const aiOk = has("aiReader");
   const thisMonth = new Date().toISOString().slice(0, 7);
-  const used = state.docs.filter((d) => d.createdAt.startsWith(thisMonth)).length;
+  const used = state.docs.filter((d) => !d.starter && d.createdAt.startsWith(thisMonth)).length;
   const limit = plan.limits.parchis;
   const full = limit !== null && used >= limit;
   const fullMsg = `You have used this month's ${limit} parchis on the ${plan.name} plan. Upgrade in Settings → Plan to keep scanning.`;
@@ -154,7 +154,7 @@ export default function Capture() {
 
         <Card className="p-6">
           <p className="font-bold">No parchi at hand?</p>
-          <p className="text-sm text-mute mt-1">Try a sample. In this demo, the sample also decides which lines the reader returns for your own photo.</p>
+          <p className="text-sm text-mute mt-1">Try a sample parchi to see how reading and matching work.</p>
           <div className="grid grid-cols-2 gap-3 mt-4">
             {(["kirana", "fmcg"] as SampleId[]).map((s) => (
               <button key={s} onClick={() => setSample(s)} className={cls("rounded-xl border-2 p-2 text-left", sample === s ? "border-teal bg-teal-50" : "border-line hover:bg-soft")}>

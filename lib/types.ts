@@ -56,6 +56,8 @@ export interface Doc {
   lines: DocLine[];
   billId?: string;
   readBy?: "ai" | "ocr" | "sample";
+  /** Sample parchi every new shop starts with; not counted against plan limits. */
+  starter?: boolean;
 }
 
 export interface BillLine {

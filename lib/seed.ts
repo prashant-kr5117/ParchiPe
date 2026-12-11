@@ -121,7 +121,7 @@ export function seedState(): State {
     ],
     items: SEED_ITEMS,
     parties: SEED_PARTIES,
-    docs: [...review, ...docs],
+    docs: [...review, ...docs].map((d) => ({ ...d, starter: true })),
     bills,
   };
 }
