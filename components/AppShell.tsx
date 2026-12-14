@@ -97,13 +97,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   const navList = (onPick?: () => void) => NAV.map((g) => (
-    <div key={g.group} className="mt-5 first:mt-2">
+    <div key={g.group} className="mt-4 first:mt-3">
       <p className="px-3 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-mute/70">{t(lang, g.group)}</p>
       {g.links.map((l) => {
         const n = badge(l.badge);
         return (
           <Link key={l.href} href={l.href} onClick={onPick}
-            className={cls("flex items-center gap-3 px-3 h-11 rounded-xl text-[15px] font-medium transition-colors", isActive(l.href) ? "bg-teal-50 text-teal-dark font-semibold" : "text-ink/80 hover:bg-soft hover:text-ink")}>
+            className={cls("flex items-center gap-3 px-3 h-10 rounded-xl text-[15px] font-medium transition-colors", isActive(l.href) ? "bg-teal-50 text-teal-dark font-semibold" : "text-ink/80 hover:bg-soft hover:text-ink")}>
             <l.icon size={19} strokeWidth={isActive(l.href) ? 2.2 : 1.9} />
             <span className="flex-1 truncate">{t(lang, l.key)}</span>
             {n > 0 && <span className={cls("text-[11px] font-bold rounded-full px-2 py-0.5", l.badge === "udhaar" ? "bg-bad text-white" : "bg-amber-400 text-navy")}>{n}</span>}

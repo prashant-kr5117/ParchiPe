@@ -8,6 +8,7 @@ import { Button, Card, Field, PageHeader, Pill, Toast } from "@/components/ui";
 import { STATES, validateGstin } from "@/lib/gst";
 import { GstinFetch } from "@/components/GstinFetch";
 import { uid, useStore } from "@/lib/store";
+import { compressImage } from "@/lib/export";
 import type { Business, Member } from "@/lib/types";
 
 export default function Settings() {
@@ -52,9 +53,21 @@ export default function Settings() {
             <Field label="Next invoice number"><input id="s-in" type="number" min={1} className="field" value={b.nextInvoice} onChange={(e) => set({ nextInvoice: Number(e.target.value) })} /></Field>
             <Field label="Estimate prefix" hint={`Next: ${b.estimatePrefix}${String(b.nextEstimate).padStart(4, "0")}`}><input id="s-ep" className="field" value={b.estimatePrefix} onChange={(e) => set({ estimatePrefix: e.target.value })} /></Field>
             <Field label="Default print size">
-              <select id="s-print" className="field" value={b.printSize} onChange={(e) => set({ printSize: e.target.value as Business["printSize"] })}><option value="A4">A4</option><option value="80mm">Thermal 80 mm</option></select>
+              <select id="s-print" className="field" value={b.printSize} onChange={(e) => set({ printSize: e.target.value as Business["printSize"] })}><option value="A4">A4</option><option value="80mm">Thermal 80 mm</option><option value="58mm">Thermal 58 mm</option></select>
             </Field>
           </div>
+        </Card>
+        <Card className="p-5 sm:p-6 mt-5">
+          <h2 className="text-lg font-bold">How your bill looks</h2>
+          <p className="text-sm text-mute mt-1">Logo and signature print on every bill. The UPI QR lets customers pay the exact amount by scanning.</p>
+          <div className="grid sm:grid-cols-2 gap-4 mt-4">
+            <ImagePick label="Shop logo" value={b.logo} onChange={(v) => set({ logo: v })} />
+            <ImagePick label="Signature" value={b.signature} onChange={(v) => set({ signature: v })} />
+          </div>
+          <label className="mt-4 flex items-center gap-3 rounded-xl border border-line p-4 cursor-pointer">
+            <input id="s-qr" type="checkbox" className="size-5 accent-[var(--color-teal)]" checked={b.showUpiQr !== false} onChange={(e) => set({ showUpiQr: e.target.checked })} />
+            <span><span className="font-semibold block">Print a UPI QR for the amount due</span><span className="text-sm text-mute">Uses your UPI ID {b.upiId || "(add it above)"}</span></span>
+          </label>
         </Card>
         <div className="mt-4 flex justify-end"><Button>Save changes</Button></div>
       </form>
@@ -80,7 +93,7 @@ export default function Settings() {
           }}>
             <Field label="Name"><input id="m-name" className="field" value={m.name} onChange={(e) => setM({ ...m, name: e.target.value })} /></Field>
             <Field label="Mobile"><input id="m-phone" className="field" inputMode="tel" value={m.phone} onChange={(e) => setM({ ...m, phone: e.target.value })} /></Field>
-            <Field label="Role"><select id="m-role" className="field" value={m.role} onChange={(e) => setM({ ...m, role: e.target.value as Member["role"] })}><option>Staff</option><option>Accountant</option></select></Field>
+            <Field label="Role"><select id="m-role" className="field" value={m.role} onChange={(e) => setM({ ...m, role: e.target.value as Member["role"] })}><option>Manager</option><option>Staff</option><option>Accountant</option></select></Field>
             <Button variant="secondary"><UserPlus size={16} />Invite</Button>
           </form>
         )}
@@ -119,6 +132,31 @@ export default function Settings() {
         <Button variant="danger" className="mt-3" onClick={() => { if (window.confirm("Reset all demo data? Your changes in this browser will be lost.")) { reset(); setTimeout(() => location.reload(), 50); } }}><RefreshCw size={16} />Reset demo data</Button>
       </Card>
       <Toast msg={toast} onDone={() => setToast(null)} />
+    </div>
+  );
+}
+
+function ImagePick({ label, value, onChange }: { label: string; value?: string; onChange(v?: string): void }) {
+  const [err, setErr] = useState("");
+  return (
+    <div>
+      <span className="label">{label}</span>
+      <div className="flex items-center gap-3 rounded-xl border border-dashed border-line p-3 min-h-20">
+        {value ? <img src={value} alt={label} className="h-14 max-w-32 object-contain" /> : <span className="text-sm text-mute">None yet</span>}
+        <div className="ml-auto flex gap-2">
+          <label className="inline-flex items-center h-10 px-3 rounded-xl border border-line font-semibold text-sm cursor-pointer hover:bg-soft">
+            {value ? "Change" : "Upload"}
+            <input type="file" accept="image/*" hidden onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              setErr("");
+              try { onChange(await compressImage(f, 400)); } catch (x) { setErr((x as Error).message); }
+            }} />
+          </label>
+          {value && <button type="button" onClick={() => onChange(undefined)} className="h-10 px-3 rounded-xl text-sm font-semibold text-bad hover:bg-bad-50">Remove</button>}
+        </div>
+      </div>
+      {err && <p className="text-bad text-xs mt-1">{err}</p>}
     </div>
   );
 }
