@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: "Photograph a handwritten or printed parchi and get a checked GST bill. Manage bills, items and customers in one place.",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#13233f" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0f1b2d" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

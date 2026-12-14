@@ -31,7 +31,7 @@ export function Parchi({ sample, highlight, className }: { sample: SampleId; hig
           const hl = highlight === i;
           return (
             <g key={i} transform={`rotate(${((i % 3) - 1) * 0.5} 180 ${y})`}>
-              {hl && <rect x="50" y={y - 24} width={W - 62} height="34" rx="6" fill="#1f8f99" opacity="0.16" stroke="#1f8f99" />}
+              {hl && <rect x="50" y={y - 24} width={W - 62} height="34" rx="6" fill="#0e9384" opacity="0.16" stroke="#0e9384" />}
               <text x="20" y={y} fontSize="16">{i + 1}.</text>
               <text x="58" y={y} fontSize="17">{l.raw}</text>
               <text x={W - 20} y={y} fontSize="16" textAnchor="end">{l.qty} × {l.rate}</text>

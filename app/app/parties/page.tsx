@@ -1,84 +1,104 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
-import { Pencil, Plus, Search, Users } from "lucide-react";
-import { Button, Card, Empty, Field, Modal, PageHeader, Pill, Toast, cls } from "@/components/ui";
-import { STATES, billTotals, money, validateGstin } from "@/lib/gst";
+import { ChevronRight, Plus, Search, Users } from "lucide-react";
+import { Avatar, Button, Card, Chips, Empty, Field, Modal, PageHeader, Pill, Toast, cls } from "@/components/ui";
+import { STATES, money0, validateGstin } from "@/lib/gst";
+import { KIND_LABEL } from "@/lib/labels";
+import { ledgers } from "@/lib/ledger";
+import { todayISO } from "@/lib/seed";
 import { uid, useStore } from "@/lib/store";
 import { GstinFetch } from "@/components/GstinFetch";
-import type { Party } from "@/lib/types";
+import type { Party, PartyKind } from "@/lib/types";
 
 export default function PartiesPage() {
   return <Suspense><Parties /></Suspense>;
 }
 
+type Filter = "all" | "owes" | PartyKind | "supplier";
+
 function Parties() {
   const { state, upsertParty } = useStore();
-  const [q, setQ] = useState(useSearchParams().get("q") ?? "");
-  const [type, setType] = useState<"all" | "customer" | "supplier">("all");
-  const [edit, setEdit] = useState<Party | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const hi = state.lang === "hi";
+  const params = useSearchParams();
+  const router = useRouter();
+  const [q, setQ] = useState(params.get("q") ?? "");
+  const [filter, setFilter] = useState<Filter>("all");
+  const editId = params.get("edit");
+  const [edit, setEdit] = useState<Party | null>(() => (editId ? state.parties.find((p) => p.id === editId) ?? null : null));
   const [toast, setToast] = useState<string | null>(null);
 
+  const led = useMemo(() => ledgers(state, todayISO()), [state]);
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
     return state.parties
-      .filter((p) => (type === "all" || p.type === type) && (!s || p.name.toLowerCase().includes(s) || (p.gstin ?? "").toLowerCase().includes(s) || (p.phone ?? "").includes(s)))
-      .map((p) => {
-        const bills = state.bills.filter((b) => b.partyId === p.id && b.status === "final");
-        const total = bills.filter((b) => b.type === "invoice").reduce((a, b) => a + billTotals(b, state.business, state.parties).total, 0);
-        return { p, bills, total };
-      });
-  }, [state, q, type]);
+      .filter((p) => {
+        if (filter === "supplier") return p.type === "supplier";
+        if (p.type !== "customer" && filter !== "all") return false;
+        if (filter === "owes") return (led.get(p.id)?.balance ?? 0) > 0.5;
+        if (filter !== "all" && (p.kind ?? "retail") !== filter) return false;
+        return true;
+      })
+      .filter((p) => !s || p.name.toLowerCase().includes(s) || (p.gstin ?? "").toLowerCase().includes(s) || (p.phone ?? "").replace(/\D/g, "").includes(s) || (p.city ?? "").toLowerCase().includes(s))
+      .map((p) => ({ p, l: led.get(p.id) }))
+      .sort((a, b) => (b.l?.billed ?? 0) - (a.l?.billed ?? 0));
+  }, [state, q, filter, led]);
+
+  const kinds = [...new Set(state.parties.filter((p) => p.type === "customer").map((p) => p.kind ?? "retail"))];
 
   return (
     <div>
-      <PageHeader title="Customers and suppliers" sub="Created automatically while billing. GSTIN sets CGST + SGST or IGST."
-        actions={<Button onClick={() => setEdit({ id: uid("p"), name: "", type: "customer", state: state.business.state, stateCode: state.business.stateCode })}><Plus size={16} />Add party</Button>} />
-      <Card>
-        <div className="p-4 flex flex-wrap gap-3 border-b border-line">
-          <div className="flex rounded-[10px] border border-line overflow-hidden text-sm font-semibold">
-            {(["all", "customer", "supplier"] as const).map((v) => <button key={v} onClick={() => setType(v)} className={cls("px-4 h-10 capitalize", type === v ? "bg-navy text-white" : "hover:bg-soft")}>{v === "all" ? "All" : v + "s"}</button>)}
-          </div>
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
-            <input id="parties-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, GSTIN or phone" className="field pl-9" />
-          </div>
+      <PageHeader title={hi ? "ग्राहक" : "Customers"} sub={hi ? "हर ग्राहक का हिसाब, बिल और बकाया" : "Every customer's bills, payments and balance in one place."}
+        actions={<Button onClick={() => setEdit({ id: uid("p"), name: "", type: "customer", kind: "retail", state: state.business.state, stateCode: state.business.stateCode, creditDays: 15 })}><Plus size={16} />{hi ? "ग्राहक जोड़ें" : "Add customer"}</Button>} />
+
+      <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+        <div className="relative sm:w-80">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
+          <input id="parties-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, city or GSTIN" className="field pl-9 bg-white" />
         </div>
+        <Chips<Filter> value={filter} onChange={setFilter} options={[
+          { v: "all", label: "All" },
+          { v: "owes", label: "Owes money" },
+          ...kinds.map((k) => ({ v: k as Filter, label: KIND_LABEL[k] })),
+          { v: "supplier", label: "Suppliers" },
+        ]} />
+      </div>
+
+      <Card className="mt-4">
         {rows.length ? (
           <ul className="divide-y divide-line">
-            {rows.map(({ p, bills, total }) => (
-              <li key={p.id} className="p-4">
-                <div className="flex flex-wrap items-center gap-4">
-                  <span className="size-11 rounded-xl bg-teal-50 text-teal-dark font-bold grid place-items-center shrink-0">{p.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}</span>
-                  <button onClick={() => setOpen(open === p.id ? null : p.id)} className="flex-1 min-w-[200px] text-left">
-                    <p className="font-semibold">{p.name} <Pill tone={p.type === "customer" ? "teal" : "gray"}>{p.type}</Pill></p>
-                    <p className="text-xs text-mute mt-0.5">{p.gstin ? `GSTIN ${p.gstin}` : "No GSTIN (B2C)"} · {p.state}{p.phone ? ` · ${p.phone}` : ""}</p>
-                  </button>
+            {rows.map(({ p, l }) => (
+              <li key={p.id}>
+                <Link href={`/app/parties/${p.id}`} className="p-4 flex items-center gap-3 hover:bg-soft">
+                  <Avatar name={p.name} size={44} tone={l && l.overdue > 0 ? "bad" : p.type === "supplier" ? "navy" : "teal"} />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold truncate">{p.name}</p>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-mute mt-0.5">
+                      <Pill tone={p.type === "supplier" ? "gray" : "teal"}>{p.type === "supplier" ? "Supplier" : KIND_LABEL[p.kind ?? "retail"]}</Pill>
+                      {p.city && <span>{p.city}</span>}
+                      {p.phone && <span>· {p.phone}</span>}
+                    </div>
+                  </div>
                   <div className="text-right tnum">
-                    <p className="font-semibold whitespace-nowrap">{money(total)}</p>
-                    <p className="text-xs text-mute">{bills.length} bills</p>
+                    {l && l.balance > 0.5
+                      ? <><p className={cls("font-bold whitespace-nowrap", l.overdue > 0 && "text-bad")}>{money0(l.balance)}</p><p className="text-xs text-mute">{l.overdue > 0 ? "overdue" : "to collect"}</p></>
+                      : <><p className="font-semibold whitespace-nowrap text-mute">{money0(l?.billed ?? 0)}</p><p className="text-xs text-mute">business</p></>}
                   </div>
-                  <button onClick={() => setEdit(p)} className="size-10 grid place-items-center rounded-lg text-mute hover:text-ink hover:bg-soft" aria-label={`Edit ${p.name}`}><Pencil size={16} /></button>
-                </div>
-                {open === p.id && (
-                  <div className="mt-3 ml-0 sm:ml-15 rounded-xl bg-soft p-3 text-sm">
-                    {bills.length ? bills.slice(0, 8).map((b) => (
-                      <Link key={b.id} href={`/app/bills/${b.id}`} className="flex justify-between gap-3 py-1.5 hover:underline tnum">
-                        <span>{b.number} · {b.date}</span><span className="font-semibold">{money(billTotals(b, state.business, state.parties).total)}</span>
-                      </Link>
-                    )) : <p className="text-mute">No bills yet.</p>}
-                  </div>
-                )}
+                  <ChevronRight size={18} className="text-mute" />
+                </Link>
               </li>
             ))}
           </ul>
-        ) : <Empty icon={<Users />} title="No parties found" />}
+        ) : <Empty icon={<Users />} title="No customers found" />}
       </Card>
-      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit && state.parties.some((p) => p.id === edit.id) ? "Edit party" : "Add party"}>
-        {edit && <PartyForm key={edit.id} party={edit} onSave={(p) => { upsertParty(p); setEdit(null); setToast("Party saved"); }} />}
+
+      <Modal open={!!edit} onClose={() => { setEdit(null); if (editId) router.replace("/app/parties"); }} title={edit && state.parties.some((p) => p.id === edit.id) ? "Edit customer" : "Add customer"}>
+        {edit && <PartyForm key={edit.id} party={edit} onSave={(p) => {
+          upsertParty(p); setEdit(null); setToast("Saved");
+          if (editId) router.push(`/app/parties/${p.id}`);
+        }} />}
       </Modal>
       <Toast msg={toast} onDone={() => setToast(null)} />
     </div>
@@ -98,8 +118,20 @@ function PartyForm({ party, onSave }: { party: Party; onSave(p: Party): void }) 
       onSave({ ...f, name: f.name.trim(), gstin: f.gstin?.trim().toUpperCase() || undefined, stateCode: code, state: STATES[code] ?? f.state });
     }}>
       <Field label="Name"><input id="pt-name" className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus /></Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Phone (for WhatsApp)"><input id="pt-phone" className="field" inputMode="tel" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+        <Field label="City / area"><input id="pt-city" className="field" value={f.city ?? ""} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
+      </div>
       <Field label="Type">
-        <select id="pt-type" className="field" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as Party["type"] })}><option value="customer">Customer</option><option value="supplier">Supplier</option></select>
+        <div className="flex flex-wrap gap-2">
+          {(Object.keys(KIND_LABEL) as PartyKind[]).map((k) => (
+            <button type="button" key={k} data-on={f.type === "customer" && (f.kind ?? "retail") === k} className="chip" onClick={() => setF({ ...f, type: "customer", kind: k })}>{KIND_LABEL[k]}</button>
+          ))}
+          <button type="button" data-on={f.type === "supplier"} className="chip" onClick={() => setF({ ...f, type: "supplier" })}>Supplier</button>
+        </div>
+      </Field>
+      <Field label="Udhaar allowed for (days)" hint="Bills on credit fall due after this many days.">
+        <input id="pt-credit" className="field tnum" inputMode="numeric" value={f.creditDays ?? 15} onChange={(e) => setF({ ...f, creditDays: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
       </Field>
       <Field label="GSTIN (optional)" hint={<span className={g.ok ? "text-ok" : "text-bad"}>{g.message}</span>}>
         <input id="pt-gstin" className="field uppercase tracking-wide" maxLength={15} value={f.gstin ?? ""} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} />
@@ -110,12 +142,9 @@ function PartyForm({ party, onSave }: { party: Party; onSave(p: Party): void }) 
           {Object.entries(STATES).map(([c, n]) => <option key={c} value={c}>{c} · {n}</option>)}
         </select>
       </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Phone"><input id="pt-phone" className="field" inputMode="tel" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-        <Field label="Address"><input id="pt-addr" className="field" value={f.address ?? ""} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
-      </div>
+      <Field label="Address"><input id="pt-addr" className="field" value={f.address ?? ""} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
       {err && <p className="text-bad text-sm" role="alert">{err}</p>}
-      <Button className="w-full">Save party</Button>
+      <Button className="w-full h-12">Save</Button>
     </form>
   );
 }

@@ -2,177 +2,187 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { ArrowRight, Clock, FileText, IndianRupee, Plus, Receipt, ScanLine } from "lucide-react";
-import { Card, LinkButton, MatchBadge, Pill, Stat } from "@/components/ui";
+import {
+  AlertTriangle, ArrowRight, BarChart3, BookOpen, Camera, ChevronRight, ClipboardList, FileText, Handshake, IndianRupee, Package, PackageX, Plus, Users, Wallet,
+} from "lucide-react";
+import { Avatar, Card, Pill, Stat, cls } from "@/components/ui";
 import { billTotals, money, money0 } from "@/lib/gst";
-import { t } from "@/lib/i18n";
+import { ageing, daysBetween, ledgers } from "@/lib/ledger";
 import { todayISO } from "@/lib/seed";
 import { useStore } from "@/lib/store";
 import { EstimatePanel } from "@/components/EstimatePanel";
 
-export default function Dashboard() {
+type Todo = { key: string; href: string; icon: React.ReactNode; tone: "bad" | "warn" | "teal" | "violet"; title: string; sub: string; amount?: number };
+
+export default function Home() {
   const { state } = useStore();
-  const lang = state.lang;
+  const hi = state.lang === "hi";
   const today = todayISO();
-  const month = today.slice(0, 7);
 
   const d = useMemo(() => {
     const final = state.bills.filter((b) => b.status === "final");
-    const inv = final.filter((b) => b.type === "invoice");
-    const withT = inv.map((b) => ({ b, t: billTotals(b, state.business, state.parties) }));
-    const monthT = withT.filter((x) => x.b.date.startsWith(month));
-    const todayT = withT.filter((x) => x.b.date === today);
-    const gst = monthT.reduce((a, x) => a + x.t.cgst + x.t.sgst + x.t.igst, 0);
-    const sales = monthT.reduce((a, x) => a + x.t.total, 0);
-    const openEst = final.filter((b) => b.type === "estimate" && !b.convertedTo);
+    const inv = final.filter((b) => b.type === "invoice").map((b) => ({ b, t: billTotals(b, state.business, state.parties) }));
+    const todayInv = inv.filter((x) => x.b.date === today);
+    const collectedToday = state.payments.filter((p) => p.date === today).reduce((a, p) => a + p.amount, 0);
+    const led = [...ledgers(state, today).values()];
+    const owing = led.filter((l) => l.balance > 0.5);
+    const age = ageing(owing);
+    const overdue = owing.filter((l) => l.overdue > 0).sort((a, b) => b.overdue - a.overdue);
+    const openEst = final.filter((b) => b.type === "estimate" && !b.convertedTo && b.estStatus !== "lost");
+    const openEstV = openEst.reduce((a, b) => a + billTotals(b, state.business, state.parties).total, 0);
 
-    const received = state.docs.length;
-    const read = state.docs.filter((x) => x.status !== "processing").length;
+    const todos: Todo[] = [];
     const review = state.docs.filter((x) => x.status === "review");
-    const billed = state.docs.filter((x) => x.status === "billed").length;
+    if (review.length) todos.push({ key: "rev", href: "/app/documents?status=review", icon: <FileText size={18} />, tone: "violet", title: hi ? `${review.length} पर्ची जाँच बाकी` : `${review.length} parchi${review.length > 1 ? "s" : ""} to check`, sub: hi ? "देखें और बिल बनाएँ" : "Check the lines and make the bill" });
+    for (const l of owing.filter((x) => x.party.promise)) {
+      const p = l.party.promise!;
+      const late = daysBetween(p.date, today);
+      if (late >= 0) todos.push({ key: "pr" + l.party.id, href: `/app/parties/${l.party.id}`, icon: <Handshake size={18} />, tone: late > 0 ? "bad" : "warn", title: `${l.party.name} ${hi ? "ने पैसे देने का वादा किया" : late > 0 ? "missed a payment promise" : "promised to pay today"}`, sub: `${money0(p.amount)} · ${p.note ?? ""}`, amount: p.amount });
+    }
+    for (const l of overdue.slice(0, 3)) {
+      todos.push({ key: "od" + l.party.id, href: `/app/parties/${l.party.id}`, icon: <AlertTriangle size={18} />, tone: "bad", title: hi ? `${l.party.name}: उधार की तारीख निकल गई` : `${l.party.name} is overdue`, sub: `${money0(l.overdue)} ${hi ? "बकाया" : "past due"} · ${l.oldestDays} ${hi ? "दिन पुराना" : "days old"}`, amount: l.overdue });
+    }
+    for (const l of owing.filter((x) => x.party.dispute)) {
+      todos.push({ key: "ds" + l.party.id, href: `/app/parties/${l.party.id}`, icon: <AlertTriangle size={18} />, tone: "warn", title: `${l.party.name} ${hi ? "को बिल पर आपत्ति है" : "disputes the amount"}`, sub: l.party.dispute! });
+    }
+    const waiting = openEst.filter((b) => b.estStatus === "sent" && b.sentAt && daysBetween(b.sentAt.slice(0, 10), today) >= 3);
+    if (waiting.length) todos.push({ key: "est", href: "/app/estimates?filter=open", icon: <ClipboardList size={18} />, tone: "teal", title: hi ? `${waiting.length} एस्टिमेट का जवाब नहीं आया` : `${waiting.length} estimate${waiting.length > 1 ? "s" : ""} sent, no answer yet`, sub: hi ? "ग्राहक से पूछें" : "Follow up with the customer" });
+    const low = state.items.filter((i) => i.stock !== undefined && i.stock <= (i.lowStock ?? 0));
+    if (low.length) todos.push({ key: "stk", href: "/app/items?filter=low", icon: <PackageX size={18} />, tone: "warn", title: hi ? `${low.length} सामान कम बचा है` : `${low.length} item${low.length > 1 ? "s" : ""} running low`, sub: low.slice(0, 3).map((i) => i.name).join(", ") });
 
-    const itemTotals = new Map<string, number>();
-    monthT.forEach(({ b }) => b.lines.forEach((l) => itemTotals.set(l.name, (itemTotals.get(l.name) ?? 0) + l.qty * l.rate)));
-    const topItems = [...itemTotals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
-    const partyTotals = new Map<string, number>();
-    monthT.forEach(({ b, t }) => partyTotals.set(b.partyId, (partyTotals.get(b.partyId) ?? 0) + t.total));
-    const topParties = [...partyTotals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
-      .map(([id, v]) => [state.parties.find((p) => p.id === id)?.name ?? "—", v] as const);
-
-    // last 14 days of sales
     const days = Array.from({ length: 14 }, (_, i) => {
       const dt = new Date(); dt.setDate(dt.getDate() - (13 - i));
       const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
-      return { key, label: dt.toLocaleDateString("en-IN", { day: "numeric", month: "short" }), v: withT.filter((x) => x.b.date === key).reduce((a, x) => a + x.t.total, 0) };
+      return { key, label: dt.toLocaleDateString("en-IN", { day: "numeric", month: "short" }), v: inv.filter((x) => x.b.date === key).reduce((a, x) => a + x.t.total, 0) };
     });
 
-    return { sales, gst, todayCount: todayT.length, todaySales: todayT.reduce((a, x) => a + x.t.total, 0), monthCount: monthT.length, openEst, received, read, review, billed, topItems, topParties, days };
-  }, [state, month, today]);
+    return {
+      salesToday: todayInv.reduce((a, x) => a + x.t.total, 0), billsToday: todayInv.length, collectedToday,
+      age, overdueCount: overdue.length, owingCount: owing.length, openEst: openEst.length, openEstV, todos, days,
+    };
+  }, [state, today, hi]);
 
-  const max = Math.max(...d.days.map((x) => x.v), 1);
-  const topMax = Math.max(...d.topItems.map((x) => x[1]), 1);
   const hour = new Date().getHours();
-  const hello = lang === "hi" ? "नमस्ते" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const pipeline = [
-    { label: t(lang, "received"), v: d.received, href: "/app/documents" },
-    { label: t(lang, "read"), v: d.read, href: "/app/documents" },
-    { label: t(lang, "matched"), v: d.read, href: "/app/documents" },
-    { label: t(lang, "awaiting"), v: d.review.length, href: "/app/documents?status=review", hot: true },
-    { label: t(lang, "billed"), v: d.billed, href: "/app/documents?status=billed" },
-  ];
+  const hello = hi ? "नमस्ते" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const max = Math.max(...d.days.map((x) => x.v), 1);
+  const weekTotal = d.days.slice(7).reduce((a, x) => a + x.v, 0);
+  const recent = state.bills.slice(0, 5);
+  const toneCls = { bad: "bg-bad-50 text-bad", warn: "bg-warn-50 text-warn", teal: "bg-teal-50 text-teal-dark", violet: "bg-violet-50 text-violet" };
 
   return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-[30px] sm:text-[36px] font-bold tracking-tight leading-tight">{hello}, {state.members[0]?.name.split(" ")[0]}</h1>
-          <p className="text-mute mt-1">{state.business.name}: <b className="text-ink">{d.review.length}</b> {t(lang, "waiting")}.</p>
+    <div className="space-y-5 sm:space-y-6">
+      <div>
+        <p className="text-mute text-[15px]">{new Date().toLocaleDateString(hi ? "hi-IN" : "en-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
+        <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight leading-tight">{hello}, {state.members[0]?.name.split(" ")[0]}</h1>
+      </div>
+
+      {/* main action */}
+      <div className="rounded-3xl bg-navy text-white p-5 sm:p-7 relative overflow-hidden">
+        <div className="absolute -right-10 -top-10 size-48 rounded-full bg-teal/30 blur-2xl" aria-hidden />
+        <div className="relative flex flex-wrap items-center gap-5 justify-between">
+          <div className="max-w-md">
+            <p className="text-[22px] sm:text-[26px] font-bold leading-tight">{hi ? "पर्ची की फ़ोटो लो, पक्का बिल पाओ" : "Photo of the parchi, pakka bill in a minute"}</p>
+            <p className="text-white/70 mt-1.5 text-[15px]">{hi ? "हाथ से लिखी या छपी, हिंदी या इंग्लिश" : "Handwritten or printed, Hindi or English. We read it and match your items."}</p>
+          </div>
+          <div className="flex flex-wrap gap-2.5 w-full sm:w-auto">
+            <Link href="/app/capture" className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 h-12 px-5 rounded-xl bg-teal hover:bg-teal-dark font-semibold"><Camera size={19} />{hi ? "पर्ची स्कैन करें" : "Scan parchi"}</Link>
+            <Link href="/app/bills/new" className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 h-12 px-5 rounded-xl bg-white/10 hover:bg-white/15 font-semibold"><Plus size={19} />{hi ? "नया बिल" : "New bill"}</Link>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <LinkButton href="/app/bills/new" variant="secondary"><Plus size={16} />{t(lang, "newBill")}</LinkButton>
-          <LinkButton href="/app/capture"><ScanLine size={16} />{t(lang, "capture")}</LinkButton>
-        </div>
       </div>
 
-      <div className="rounded-2xl bg-navy text-white overflow-x-auto">
-        <ol className="grid grid-cols-5 min-w-[640px]">
-          {pipeline.map((p, i) => (
-            <li key={p.label}>
-              <Link href={p.href} className={`block p-5 h-full hover:bg-white/5 ${i ? "border-l border-white/10" : ""} ${p.hot ? "bg-white/10" : ""}`}>
-                <p className="text-sm text-white/70 font-medium">{p.label}</p>
-                <p className={`text-[32px] font-bold tnum mt-1 ${p.hot ? "text-amber-300" : ""}`}>{p.v}</p>
-                <div className="h-1.5 rounded-full bg-white/10 mt-2"><div className={`h-full rounded-full ${p.hot ? "bg-amber-300" : "bg-teal"}`} style={{ width: `${(p.v / Math.max(d.received, 1)) * 100}%` }} /></div>
-              </Link>
-            </li>
-          ))}
-        </ol>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <Stat label={hi ? "आज की बिक्री" : "Sales today"} value={money0(d.salesToday)} sub={`${d.billsToday} ${hi ? "बिल" : d.billsToday === 1 ? "bill" : "bills"}`} tone="teal" icon={<IndianRupee size={16} />} href="/app/bills" />
+        <Stat label={hi ? "आज आया पैसा" : "Collected today"} value={money0(d.collectedToday)} sub={hi ? "नकद, UPI, बैंक" : "Cash, UPI and bank"} tone="ok" icon={<Wallet size={16} />} href="/app/udhaar?tab=payments" />
+        <Stat label={hi ? "कुल उधार" : "Udhaar to collect"} value={money0(d.age.total)} sub={<span className={d.overdueCount ? "text-bad font-semibold" : ""}>{d.overdueCount} {hi ? "की तारीख निकल गई" : "overdue"} · {d.owingCount} {hi ? "ग्राहक" : "customers"}</span>} tone="bad" icon={<BookOpen size={16} />} href="/app/udhaar" />
+        <Stat label={hi ? "खुले एस्टिमेट" : "Open estimates"} value={money0(d.openEstV)} sub={`${d.openEst} ${hi ? "एस्टिमेट" : "not yet pakka"}`} tone="violet" icon={<ClipboardList size={16} />} href="/app/estimates" />
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
-        <Stat label="Sales this month" value={money0(d.sales)} sub={`${d.monthCount} tax invoices`} tone="teal" icon={<IndianRupee size={18} />} />
-        <Stat label="GST collected" value={money0(d.gst)} sub="This month, all slabs" tone="navy" icon={<Receipt size={18} />} />
-        <Stat label="Today" value={money0(d.todaySales)} sub={`${d.todayCount} ${d.todayCount === 1 ? "bill" : "bills"} made today`} tone="ok" icon={<Clock size={18} />} />
-        <Stat label="Open estimates" value={String(d.openEst.length)} sub="Not yet made pakka" tone="warn" icon={<FileText size={18} />} />
-      </div>
+      <div className="grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-5 sm:gap-6">
+        <Card>
+          <div className="px-5 pt-5 pb-2 flex items-center justify-between">
+            <p className="font-bold text-[17px]">{hi ? "आपका ध्यान चाहिए" : "Needs your attention"}</p>
+            {d.todos.length > 0 && <Pill tone="bad">{d.todos.length}</Pill>}
+          </div>
+          {d.todos.length ? (
+            <ul className="px-2 pb-2">
+              {d.todos.slice(0, 7).map((x) => (
+                <li key={x.key}>
+                  <Link href={x.href} className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-soft">
+                    <span className={cls("size-10 rounded-xl grid place-items-center shrink-0", toneCls[x.tone])}>{x.icon}</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-[15px] leading-snug">{x.title}</p>
+                      <p className="text-[13px] text-mute truncate">{x.sub}</p>
+                    </div>
+                    <ChevronRight size={18} className="text-mute shrink-0" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-mute text-center py-10">{hi ? "सब ठीक है।" : "All clear. Nothing waiting."}</p>}
+        </Card>
 
-      <EstimatePanel />
-
-      <div className="grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-5 mt-5">
         <Card className="p-5">
-          <div className="flex justify-between items-baseline"><p className="font-bold">Sales, last 14 days</p><p className="text-sm text-mute">Tax invoices, incl. GST</p></div>
-          <div className="mt-5 h-48 flex items-end gap-1.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="font-bold text-[17px]">{hi ? "बिक्री, पिछले 14 दिन" : "Sales, last 14 days"}</p>
+            <p className="text-sm text-mute">{hi ? "इस हफ़्ते" : "This week"} <b className="text-ink tnum">{money0(weekTotal)}</b></p>
+          </div>
+          <div className="mt-6 h-44 flex items-end gap-1.5">
             {d.days.map((x) => (
-              <div key={x.key} className="flex-1 flex flex-col items-center gap-1 h-full justify-end group">
-                <span className="text-[10px] text-mute tnum opacity-0 group-hover:opacity-100 whitespace-nowrap">{x.v ? money0(x.v) : ""}</span>
-                <div className={`w-full rounded-t-md ${x.key === today ? "bg-teal" : "bg-navy/80"}`} style={{ height: `${(x.v / max) * 100}%`, minHeight: x.v ? 4 : 1 }} title={`${x.label}: ${money(x.v)}`} />
+              <div key={x.key} className="flex-1 flex flex-col items-center justify-end h-full group relative">
+                <span className="absolute -top-6 text-[10px] text-mute tnum opacity-0 group-hover:opacity-100 whitespace-nowrap">{x.v ? money0(x.v) : ""}</span>
+                <div className={cls("w-full rounded-md transition-colors", x.key === today ? "bg-teal" : "bg-teal-100 group-hover:bg-teal/60")} style={{ height: `${(x.v / max) * 100}%`, minHeight: x.v ? 6 : 2 }} title={`${x.label}: ${money(x.v)}`} />
               </div>
             ))}
           </div>
-          <div className="flex justify-between text-xs text-mute mt-2"><span>{d.days[0].label}</span><span>Today</span></div>
-        </Card>
-
-        <Card className="p-5">
-          <div className="flex justify-between items-center"><p className="font-bold">{t(lang, "awaiting")}</p><Link href="/app/documents?status=review" className="text-sm text-teal font-semibold">All</Link></div>
-          <div className="mt-3 divide-y divide-line">
-            {d.review.length ? d.review.slice(0, 4).map((doc) => {
-              const worst = doc.lines.some((l) => l.status === "unmatched") ? "unmatched" : doc.lines.some((l) => l.status === "possible") ? "possible" : "exact";
-              return (
-                <Link key={doc.id} href={`/app/review/${doc.id}`} className="flex items-center gap-3 py-3 hover:bg-soft -mx-2 px-2 rounded-lg">
-                  <span className="size-10 rounded-xl bg-paper border border-line grid place-items-center text-mute"><FileText size={18} /></span>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold truncate">{state.parties.find((p) => p.id === doc.partyId)?.name ?? doc.partyHint ?? doc.name}</p>
-                    <p className="text-xs text-mute">{doc.lines.length} lines · {doc.lines.filter((l) => l.approved).length} approved</p>
-                  </div>
-                  <MatchBadge status={worst} />
-                </Link>
-              );
-            }) : <p className="text-mute text-sm py-6 text-center">Nothing waiting. Well done.</p>}
+          <div className="flex justify-between text-xs text-mute mt-2"><span>{d.days[0].label}</span><span>{hi ? "आज" : "Today"}</span></div>
+          <div className="grid grid-cols-3 gap-2 mt-5 pt-4 border-t border-line text-center">
+            <div><p className="text-xs text-mute">0–30 {hi ? "दिन" : "days"}</p><p className="font-bold tnum">{money0(d.age.b0_30)}</p></div>
+            <div><p className="text-xs text-mute">31–60 {hi ? "दिन" : "days"}</p><p className="font-bold tnum text-warn">{money0(d.age.b31_60)}</p></div>
+            <div><p className="text-xs text-mute">60+ {hi ? "दिन" : "days"}</p><p className="font-bold tnum text-bad">{money0(d.age.b60)}</p></div>
           </div>
+          <p className="text-xs text-mute text-center mt-1">{hi ? "उधार, कितना पुराना" : "Udhaar by age"}</p>
         </Card>
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-5 mt-5">
-        <Card className="p-5 lg:col-span-2">
-          <p className="font-bold">Top items this month</p>
-          <ul className="mt-4 space-y-3">
-            {d.topItems.map(([name, v]) => (
-              <li key={name} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 items-center">
-                <span className="text-sm font-medium truncate">{name}</span>
-                <span className="text-sm tnum font-semibold whitespace-nowrap">{money0(v)}</span>
-                <div className="col-span-2 h-2 rounded-full bg-soft mt-1"><div className="h-full rounded-full bg-teal" style={{ width: `${(v / topMax) * 100}%` }} /></div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <Card className="p-5">
-          <p className="font-bold">Top customers this month</p>
-          <ul className="mt-3 divide-y divide-line">
-            {d.topParties.map(([n, v]) => <li key={n} className="flex justify-between gap-3 py-2.5 text-sm"><span className="truncate">{n}</span><span className="tnum font-semibold whitespace-nowrap">{money0(v)}</span></li>)}
-          </ul>
-          <Link href="/app/reports" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-teal">Open reports <ArrowRight size={14} /></Link>
-        </Card>
-      </div>
-
-      <Card className="p-5 mt-5">
-        <div className="flex justify-between items-center"><p className="font-bold">Recent bills</p><Link href="/app/bills" className="text-sm text-teal font-semibold">All bills</Link></div>
-        <div className="overflow-x-auto mt-2">
-          <table className="w-full text-sm tnum">
-            <tbody>
-              {state.bills.slice(0, 6).map((b) => {
-                const tt = billTotals(b, state.business, state.parties);
-                return (
-                  <tr key={b.id} className="border-t border-line first:border-0">
-                    <td className="py-2.5 pr-3 font-semibold whitespace-nowrap"><Link href={`/app/bills/${b.id}`} className="hover:underline">{b.number}</Link></td>
-                    <td className="py-2.5 pr-3">{state.parties.find((p) => p.id === b.partyId)?.name}</td>
-                    <td className="py-2.5 pr-3"><Pill tone={b.type === "invoice" ? "teal" : "gray"}>{b.type === "invoice" ? "Tax invoice" : "Estimate"}</Pill></td>
-                    <td className="py-2.5 text-right font-semibold whitespace-nowrap">{money(tt.total)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      <Card>
+        <div className="px-5 pt-5 pb-1 flex justify-between items-center">
+          <p className="font-bold text-[17px]">{hi ? "हाल के बिल" : "Recent bills"}</p>
+          <Link href="/app/bills" className="text-sm text-teal-dark font-semibold inline-flex items-center gap-1">{hi ? "सभी" : "All bills"}<ArrowRight size={14} /></Link>
         </div>
+        <ul className="px-2 pb-2">
+          {recent.map((b) => {
+            const party = state.parties.find((p) => p.id === b.partyId);
+            const tt = billTotals(b, state.business, state.parties);
+            return (
+              <li key={b.id}>
+                <Link href={`/app/bills/${b.id}`} className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-soft">
+                  <Avatar name={party?.name ?? "?"} tone={b.type === "invoice" ? "teal" : "violet"} />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold truncate">{party?.name}</p>
+                    <p className="text-[13px] text-mute">{b.number} · {b.type === "invoice" ? (hi ? "टैक्स बिल" : "Tax invoice") : (hi ? "एस्टिमेट" : "Estimate")}{b.status === "cancelled" ? " · cancelled" : ""}</p>
+                  </div>
+                  <p className="font-bold tnum whitespace-nowrap">{money0(tt.total)}</p>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </Card>
+
+      <EstimatePanel />
+
+      <div className="grid grid-cols-3 gap-3 lg:hidden">
+        {[
+          { href: "/app/parties", label: hi ? "ग्राहक" : "Customers", icon: <Users size={20} /> },
+          { href: "/app/items", label: hi ? "सामान" : "Items", icon: <Package size={20} /> },
+          { href: "/app/reports", label: hi ? "रिपोर्ट" : "Reports", icon: <BarChart3 size={20} /> },
+        ].map((x) => (
+          <Link key={x.href} href={x.href} className="rounded-2xl bg-white border border-line shadow-card p-4 text-center font-semibold text-sm">
+            <span className="mx-auto mb-1.5 size-10 rounded-xl bg-soft grid place-items-center text-ink">{x.icon}</span>{x.label}
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }

@@ -11,6 +11,9 @@ export interface Item {
   rate: number; // selling rate, excluding GST
   gst: number; // percent
   aliases: string[];
+  brand?: string;
+  stock?: number; // pieces / units in hand; undefined = not tracked
+  lowStock?: number; // warn at or below this
 }
 
 export interface Party {
@@ -24,6 +27,36 @@ export interface Party {
   address?: string;
   legalName?: string;
   gstStatus?: string;
+  kind?: PartyKind;
+  city?: string;
+  creditDays?: number; // udhaar due after this many days (default 15)
+  promise?: { amount: number; date: string; note?: string }; // customer promised to pay
+  dispute?: string; // customer disputes the amount: what they say
+}
+
+export type PartyKind = "retail" | "contractor" | "plumber" | "electrician" | "dealer" | "builder";
+
+export type PayMode = "cash" | "upi" | "bank" | "cheque";
+
+/** Money received from a customer. billId is set when it was taken against one bill. */
+export interface Payment {
+  id: string;
+  partyId: string;
+  billId?: string;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  mode: PayMode;
+  note?: string;
+}
+
+/** A reminder sent to a customer about money due (WhatsApp, call, visit). */
+export interface Reminder {
+  id: string;
+  partyId: string;
+  at: string; // ISO
+  channel: "whatsapp" | "call" | "sms" | "visit";
+  amount: number;
+  note?: string;
 }
 
 export type MatchStatus = "exact" | "possible" | "unmatched";
@@ -84,7 +117,15 @@ export interface Bill {
   convertedTo?: string; // estimate -> invoice id
   convertedFrom?: string;
   zoho?: ZohoSync;
+  /** Estimate progress. Converted estimates count as won. */
+  estStatus?: EstStatus;
+  lostReason?: string;
+  sentAt?: string; // ISO, when shared with the customer
+  dueDate?: string; // invoice: when udhaar falls due
+  notes?: string;
 }
+
+export type EstStatus = "draft" | "sent" | "accepted" | "lost";
 
 export interface ZohoSync {
   status: "synced" | "error" | "demo";
@@ -111,7 +152,11 @@ export interface Business {
   estimatePrefix: string;
   nextInvoice: number;
   nextEstimate: number;
-  printSize: "A4" | "80mm";
+  printSize: "A4" | "80mm" | "58mm";
+  logo?: string; // data URL
+  signature?: string; // data URL
+  showUpiQr?: boolean;
+  trade?: string;
   plan?: "free" | "basic" | "pro" | "enterprise";
   billing?: "monthly" | "yearly";
 }
@@ -120,7 +165,7 @@ export interface Member {
   id: string;
   name: string;
   phone: string;
-  role: "Owner" | "Staff" | "Accountant";
+  role: "Owner" | "Manager" | "Staff" | "Accountant";
 }
 
 export type SampleId = "kirana" | "fmcg";
@@ -135,4 +180,6 @@ export interface State {
   parties: Party[];
   docs: Doc[];
   bills: Bill[];
+  payments: Payment[];
+  reminders: Reminder[];
 }

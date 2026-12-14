@@ -1,5 +1,22 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { billTotals, lineTaxable, money, rupeesInWords } from "@/lib/gst";
+import { upiLink } from "@/lib/ledger";
 import type { Bill, Business, Party } from "@/lib/types";
+
+/** UPI QR for the amount due: the customer scans it with any UPI app. */
+function useUpiQr(business: Business, amount: number, note: string) {
+  const [src, setSrc] = useState<string | null>(null);
+  const on = business.showUpiQr !== false && !!business.upiId && amount > 0;
+  const link = on ? upiLink(business.upiId, business.name, amount, note) : "";
+  useEffect(() => {
+    if (!link) return setSrc(null);
+    QRCode.toDataURL(link, { margin: 1, width: 240 }).then(setSrc).catch(() => setSrc(null));
+  }, [link]);
+  return src;
+}
 
 function fmtDate(d: string) {
   const [y, m, day] = d.split("-");
@@ -7,15 +24,18 @@ function fmtDate(d: string) {
 }
 
 /** The printable bill. A4 shows the full GST layout; 80mm is the thermal-printer roll. */
-export function BillDocument({ bill, business, parties, size = "A4" }: { bill: Bill; business: Business; parties: Party[]; size?: "A4" | "80mm" }) {
+export function BillDocument({ bill, business, parties, size = "A4", due }: { bill: Bill; business: Business; parties: Party[]; size?: Business["printSize"]; due?: number }) {
   const party = parties.find((p) => p.id === bill.partyId);
   const t = billTotals(bill, business, parties);
   const title = bill.type === "invoice" ? "Tax invoice" : "Estimate";
+  const qrAmount = bill.status === "cancelled" ? 0 : due ?? t.total;
+  const qr = useUpiQr(business, qrAmount, `${bill.number}`);
 
-  if (size === "80mm") {
+  if (size === "80mm" || size === "58mm") {
     return (
-      <div className="print-area bg-white mx-auto w-[302px] p-4 font-mono text-[12px] leading-snug border border-line shadow-sm">
+      <div className={`print-area bg-white mx-auto p-4 font-mono leading-snug border border-line shadow-sm ${size === "58mm" ? "w-[220px] text-[10.5px]" : "w-[302px] text-[12px]"}`}>
         <div className="text-center">
+          {business.logo && <img src={business.logo} alt="" className="mx-auto max-h-12 mb-1 grayscale" />}
           <p className="font-bold text-[14px]">{business.name}</p>
           <p>{business.address}</p>
           <p>GSTIN {business.gstin}</p>
@@ -40,7 +60,8 @@ export function BillDocument({ bill, business, parties, size = "A4" }: { bill: B
         <p className="flex justify-between"><span>Round off</span><span>{t.roundOff.toFixed(2)}</span></p>
         <p className="flex justify-between font-bold text-[14px]"><span>TOTAL</span><span>₹{t.total.toFixed(2)}</span></p>
         <div className="border-t border-dashed border-ink my-2" />
-        <p className="text-center">UPI: {business.upiId}</p>
+        {qr && <img src={qr} alt="UPI QR code to pay" className="mx-auto w-28 h-28" />}
+        <p className="text-center">UPI: {business.upiId}{qr ? ` · Pay ₹${qrAmount.toFixed(0)}` : ""}</p>
         <p className="text-center">Thank you · ParchiPe</p>
       </div>
     );
@@ -49,11 +70,14 @@ export function BillDocument({ bill, business, parties, size = "A4" }: { bill: B
   return (
     <div className="print-area bg-white border border-line shadow-sm rounded-lg p-6 sm:p-10 text-[13px] leading-relaxed max-w-[860px] mx-auto">
       <div className="flex flex-wrap justify-between gap-6 pb-5 border-b-2 border-navy">
-        <div>
+        <div className="flex gap-4 items-start">
+          {business.logo && <img src={business.logo} alt="" className="max-h-16 max-w-24 object-contain" />}
+          <div>
           <p className="text-[22px] font-bold text-navy leading-tight">{business.name}</p>
           <p className="text-mute">{business.address}</p>
           <p className="text-mute">Phone {business.phone} · {business.email}</p>
           <p className="font-semibold mt-1">GSTIN {business.gstin} · {business.state} ({business.stateCode})</p>
+          </div>
         </div>
         <div className="text-right">
           <p className="text-[20px] font-bold uppercase tracking-wide text-teal">{title}</p>
@@ -114,11 +138,14 @@ export function BillDocument({ bill, business, parties, size = "A4" }: { bill: B
             <thead><tr className="text-mute"><th className="text-left pr-4 font-semibold">GST rate</th><th className="text-right pr-4 font-semibold">Taxable</th><th className="text-right font-semibold">Tax</th></tr></thead>
             <tbody>{t.byRate.map((r) => <tr key={r.rate}><td className="pr-4">{r.rate}%</td><td className="text-right pr-4">{money(r.taxable)}</td><td className="text-right">{money(r.tax)}</td></tr>)}</tbody>
           </table>
-          <div className="mt-4 text-xs">
-            <p className="text-mute font-semibold">Bank and UPI</p>
-            <p>{business.bankName} · A/c {business.bankAccount} · IFSC {business.ifsc}</p>
-            <p>UPI ID <b>{business.upiId}</b></p>
-            <p className="text-mute mt-2">{business.terms}</p>
+          <div className="mt-4 text-xs flex gap-4 items-start">
+            {qr && <div className="text-center shrink-0"><img src={qr} alt="UPI QR code to pay" className="w-24 h-24 border border-line rounded" /><p className="text-[10px] text-mute mt-0.5">Scan to pay ₹{qrAmount.toLocaleString("en-IN")}</p></div>}
+            <div>
+              <p className="text-mute font-semibold">Bank and UPI</p>
+              <p>{business.bankName} · A/c {business.bankAccount} · IFSC {business.ifsc}</p>
+              <p>UPI ID <b>{business.upiId}</b></p>
+              <p className="text-mute mt-2">{business.terms}</p>
+            </div>
           </div>
         </div>
         <div className="tnum">
@@ -128,7 +155,11 @@ export function BillDocument({ bill, business, parties, size = "A4" }: { bill: B
           <div className="flex justify-between items-baseline border-t-2 border-navy mt-2 pt-2">
             <span className="font-bold">Total</span><span className="text-[20px] font-bold whitespace-nowrap">{money(t.total)}</span>
           </div>
-          <p className="text-right text-xs text-mute mt-10">For {business.name}<br />Authorised signatory</p>
+          <div className="text-right text-xs text-mute mt-6">
+            <p>For {business.name}</p>
+            {business.signature ? <img src={business.signature} alt="Signature" className="ml-auto max-h-12 my-1" /> : <div className="h-10" />}
+            <p>Authorised signatory</p>
+          </div>
         </div>
       </div>
       <p className="text-center text-[11px] text-mute mt-8">Made with ParchiPe{bill.docId ? " · created from a scanned parchi" : ""}</p>

@@ -2,10 +2,13 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { normalize, rematch } from "./match";
-import { buildReviewDoc, seedState, todayISO } from "./seed";
+import { buildReviewDoc, seedState, todayISO, upgradeState } from "./seed";
 import { similarity } from "./match";
 import { matchLine } from "./match";
-import type { Bill, BillLine, BillType, Business, Doc, DocLine, Item, Lang, Member, Party, SampleId, State, Unit, ZohoSync } from "./types";
+import type { Bill, BillLine, BillType, Business, Doc, DocLine, EstStatus, Item, Lang, Member, Party, Payment, PayMode, Reminder, SampleId, State, Unit, ZohoSync } from "./types";
+
+/** Money taken when the bill is made. */
+export interface PaidNow { amount: number; mode: PayMode }
 
 export interface ReadResult { by?: "ai" | "ocr"; party?: string; lines: { raw: string; qty: number; unit: Unit; rate: number; confidence: number }[] }
 
@@ -23,7 +26,7 @@ function load(): State {
     const raw = localStorage.getItem(KEY);
     if (raw) s = JSON.parse(raw) as State;
   } catch {}
-  s ??= seedState();
+  s = upgradeState(s ?? seedState());
   // plan picked on the pricing page before logging in
   try {
     const picked = localStorage.getItem("parchipe-plan") as State["business"]["plan"] | null;
@@ -64,8 +67,14 @@ interface Api {
   removeLine(docId: string, lineId: string): void;
   setDocParty(docId: string, partyId: string): void;
   deleteDoc(docId: string): void;
-  billFromDoc(docId: string, type: BillType): string | undefined;
-  createBill(input: { type: BillType; partyId: string; date: string; lines: BillLine[] }): string;
+  billFromDoc(docId: string, type: BillType, paid?: PaidNow): string | undefined;
+  createBill(input: { type: BillType; partyId: string; date: string; lines: BillLine[]; paid?: PaidNow }): string;
+  addPayment(p: Omit<Payment, "id">): void;
+  deletePayment(id: string): void;
+  setEstStatus(billId: string, status: EstStatus, lostReason?: string): void;
+  markSent(billId: string): void;
+  logReminder(r: Omit<Reminder, "id" | "at">): void;
+  patchParty(id: string, patch: Partial<Party>): void;
   convertToInvoice(billId: string): string | undefined;
   cancelBill(billId: string): void;
   upsertItem(item: Item): void;
@@ -79,6 +88,18 @@ interface Api {
 }
 
 const Ctx = createContext<Api | null>(null);
+
+/** Invoices take stock out; estimates do not. */
+function takeStock(items: Item[], lines: BillLine[]) {
+  return items.map((it) => {
+    const used = lines.filter((l) => l.itemId === it.id).reduce((a, l) => a + l.qty, 0);
+    return used && it.stock !== undefined ? { ...it, stock: it.stock - used } : it;
+  });
+}
+
+function payNow(partyId: string, billId: string, paid?: PaidNow): Payment[] {
+  return paid && paid.amount > 0 ? [{ id: uid("pay"), partyId, billId, amount: paid.amount, date: todayISO(), mode: paid.mode }] : [];
+}
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(() => seedState());
@@ -97,7 +118,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const res = await fetch("/api/state").then((r) => r.json()) as { data: State | null };
           // photos are kept on this device only; put them back on the parchis they belong to
           const photos = new Map(local.docs.filter((d) => d.image).map((d) => [d.id, d.image]));
-          const base = res.data ?? seedState();
+          const base = upgradeState(res.data ?? seedState());
           const s: State = { ...base, docs: base.docs.map((d) => (photos.has(d.id) ? { ...d, image: photos.get(d.id) } : d)), business: { ...base.business, plan: me.plan } };
           setState(s);
           setCloud({ on: true, phone: me.phone, status: res.data ? "saved" : "idle" });
@@ -206,7 +227,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     deleteDoc: (docId) => setState((s) => ({ ...s, docs: s.docs.filter((d) => d.id !== docId) })),
 
     // These three compute from the current state directly so they can return the new bill's id at once.
-    billFromDoc: (docId, type) => {
+    billFromDoc: (docId, type, paid) => {
       const s = state;
       const doc = s.docs.find((d) => d.id === docId);
       if (!doc || !doc.partyId) return undefined;
@@ -225,9 +246,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
       const b = s.business;
       const number = type === "invoice" ? `${b.invoicePrefix}${String(b.nextInvoice).padStart(4, "0")}` : `${b.estimatePrefix}${String(b.nextEstimate).padStart(4, "0")}`;
-      const bill: Bill = { id: billId, number, type, date: todayISO(), partyId: doc.partyId, lines: billLines, docId, status: "final" };
+      const bill: Bill = { id: billId, number, type, date: todayISO(), partyId: doc.partyId, lines: billLines, docId, status: "final", ...(type === "estimate" ? { estStatus: "draft" as const } : {}) };
       setState({
-        ...s, items,
+        ...s, items: type === "invoice" ? takeStock(items, billLines) : items,
+        payments: type === "invoice" ? [...payNow(doc.partyId, billId, paid), ...s.payments] : s.payments,
         business: { ...b, nextInvoice: b.nextInvoice + (type === "invoice" ? 1 : 0), nextEstimate: b.nextEstimate + (type === "estimate" ? 1 : 0) },
         bills: [bill, ...s.bills],
         docs: s.docs.map((d) => (d.id === docId ? { ...d, status: "billed", billId } : d)),
@@ -235,7 +257,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return billId;
     },
 
-    createBill: ({ type, partyId, date, lines }) => {
+    createBill: ({ type, partyId, date, lines, paid }) => {
       const s = state;
       const id = uid("b");
       const b = s.business;
@@ -243,7 +265,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setState({
         ...s,
         business: { ...b, nextInvoice: b.nextInvoice + (type === "invoice" ? 1 : 0), nextEstimate: b.nextEstimate + (type === "estimate" ? 1 : 0) },
-        bills: [{ id, number, type, date, partyId, lines, status: "final" }, ...s.bills],
+        items: type === "invoice" ? takeStock(s.items, lines) : s.items,
+        payments: type === "invoice" ? [...payNow(partyId, id, paid), ...s.payments] : s.payments,
+        bills: [{ id, number, type, date, partyId, lines, status: "final", ...(type === "estimate" ? { estStatus: "draft" as const } : {}) }, ...s.bills],
       });
       return id;
     },
@@ -255,16 +279,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (est.convertedTo) return est.convertedTo;
       const id = uid("b");
       const b = s.business;
-      const inv: Bill = { ...est, id, type: "invoice", number: `${b.invoicePrefix}${String(b.nextInvoice).padStart(4, "0")}`, date: todayISO(), convertedFrom: est.id, convertedTo: undefined };
+      const inv: Bill = { ...est, id, type: "invoice", number: `${b.invoicePrefix}${String(b.nextInvoice).padStart(4, "0")}`, date: todayISO(), convertedFrom: est.id, convertedTo: undefined, estStatus: undefined, lostReason: undefined, sentAt: undefined, zoho: undefined };
       setState({
-        ...s,
+        ...s, items: takeStock(s.items, est.lines),
         business: { ...b, nextInvoice: b.nextInvoice + 1 },
-        bills: [inv, ...s.bills.map((x) => (x.id === billId ? { ...x, convertedTo: id } : x))],
+        bills: [inv, ...s.bills.map((x) => (x.id === billId ? { ...x, convertedTo: id, estStatus: "accepted" as const } : x))],
       });
       return id;
     },
 
     cancelBill: (billId) => setState((s) => ({ ...s, bills: s.bills.map((b) => (b.id === billId ? { ...b, status: "cancelled" } : b)) })),
+
+    addPayment: (p) => setState((s) => ({ ...s, payments: [{ ...p, id: uid("pay") }, ...s.payments] })),
+    deletePayment: (id) => setState((s) => ({ ...s, payments: s.payments.filter((p) => p.id !== id) })),
+    setEstStatus: (billId, status, lostReason) => setState((s) => ({ ...s, bills: s.bills.map((b) => (b.id === billId ? { ...b, estStatus: status, lostReason: status === "lost" ? lostReason : undefined } : b)) })),
+    markSent: (billId) => setState((s) => ({ ...s, bills: s.bills.map((b) => (b.id === billId ? { ...b, sentAt: new Date().toISOString(), estStatus: b.type === "estimate" && (!b.estStatus || b.estStatus === "draft") ? "sent" : b.estStatus } : b)) })),
+    logReminder: (r) => setState((s) => ({ ...s, reminders: [{ ...r, id: uid("rm"), at: new Date().toISOString() }, ...s.reminders] })),
+    patchParty: (id, patch) => setState((s) => ({ ...s, parties: s.parties.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
 
     upsertItem: (item) => setState((s) => ({
       ...s, items: s.items.some((i) => i.id === item.id) ? s.items.map((i) => (i.id === item.id ? item : i)) : [item, ...s.items],
