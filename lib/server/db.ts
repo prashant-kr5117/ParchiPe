@@ -62,6 +62,12 @@ export async function db(): Promise<Sql | null> {
       last_seen timestamptz not null default now(),
       revoked_at timestamptz
     )`;
+    await sql`create table if not exists otp_requests (
+      id bigserial primary key,
+      phone text not null, ip text, kind text not null,
+      at timestamptz not null default now()
+    )`;
+    await sql`create index if not exists otp_requests_phone on otp_requests(phone, at)`;
     await sql`create table if not exists login_events (
       id bigserial primary key,
       shop text, phone text not null,

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { KeyRound, LoaderCircle, Phone } from "lucide-react";
 
-/** Prototype only: no SMS is sent. Swap for Firebase Phone Auth or MSG91 when going live. */
+/** Shown only while SMS is not set up on the server (see lib/server/otp.ts). */
 const DEMO_OTP = "123456";
 import { Logo } from "@/components/Logo";
 import { Parchi } from "@/components/Parchi";
@@ -32,9 +32,17 @@ export default function Login() {
     return () => clearTimeout(t);
   }, [wait]);
 
-  const send = () => {
+  const [demo, setDemo] = useState(false);
+  const send = (resend = false) => {
     setBusy(true); setOtp(""); setErr("");
-    setTimeout(() => { setBusy(false); setStep("otp"); setWait(30); }, 900);
+    fetch("/api/auth/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: digits, resend }) })
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        setBusy(false);
+        if (!r.ok) return setErr(j.error ?? "Could not send the code.");
+        setDemo(!!j.demo); setStep("otp"); setWait(30);
+      })
+      .catch(() => { setBusy(false); setErr("No internet connection. Please try again."); });
   };
 
   const digits = phone.replace(/\D/g, "");
@@ -53,7 +61,7 @@ export default function Login() {
                 if (!/^[6-9]\d{9}$/.test(digits)) return setErr("Enter a 10-digit Indian mobile number.");
                 send();
               } else {
-                if (!/^\d{6}$/.test(otp)) return setErr("Enter the 6-digit code.");
+                if (!/^\d{6}$/.test(otp)) return setErr("Enter the 6-digit code from the SMS.");
                 if (tries >= 4) return setErr("Too many wrong codes. Tap Resend code to get a new one.");
                 setBusy(true);
                 const plan = new URLSearchParams(window.location.search).get("plan");
@@ -90,7 +98,7 @@ export default function Login() {
                 <input id="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))} className="field tracking-[0.5em] text-center text-xl" autoFocus />
               </label>
             )}
-            {step === "otp" && (
+            {step === "otp" && demo && (
               <div className="mt-3 flex items-start gap-2 rounded-xl border border-warn/30 bg-warn-50 p-3 text-sm">
                 <KeyRound size={16} className="text-warn shrink-0 mt-0.5" />
                 <p>Demo mode: no SMS is sent. Your code is <b className="tracking-widest">{DEMO_OTP}</b>.</p>
@@ -103,7 +111,7 @@ export default function Login() {
             </button>
             {step === "otp" && (
               <div className="mt-3 flex gap-2">
-                <button type="button" disabled={wait > 0 || busy} onClick={() => { setTries(0); send(); }} className="flex-1 h-11 rounded-xl font-semibold hover:bg-soft disabled:text-mute disabled:hover:bg-transparent">{wait > 0 ? `Resend code in ${wait}s` : "Resend code"}</button>
+                <button type="button" disabled={wait > 0 || busy} onClick={() => { setTries(0); send(true); }} className="flex-1 h-11 rounded-xl font-semibold hover:bg-soft disabled:text-mute disabled:hover:bg-transparent">{wait > 0 ? `Resend code in ${wait}s` : "Resend code"}</button>
                 <button type="button" onClick={() => { setStep("phone"); setErr(""); setOtp(""); }} className="flex-1 h-11 rounded-xl font-semibold hover:bg-soft">Change number</button>
               </div>
             )}
