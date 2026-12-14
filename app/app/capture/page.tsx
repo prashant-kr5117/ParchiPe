@@ -173,7 +173,7 @@ function Capture() {
       <h1 className="text-[24px] sm:text-[30px] font-bold tracking-tight">{hi ? "पर्ची स्कैन करें" : "Scan a parchi"}</h1>
       <p className="text-mute mt-1 mb-5">{hi ? "फ़ोटो लें या अपलोड करें। हाथ से लिखी या छपी।" : "Handwritten or printed, Hindi or English."}{limit !== null ? ` ${used} of ${limit} parchis used this month.` : ""}</p>
 
-      <div className="grid lg:grid-cols-[1.4fr_1fr] gap-5 sm:gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-5 sm:gap-6">
         <div className="space-y-4">
           <Card className="p-4 sm:p-5">
             <div className="grid sm:grid-cols-2 gap-4">

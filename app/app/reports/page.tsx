@@ -146,7 +146,7 @@ export default function Reports() {
               })}
             </div>
 
-            <div className="grid lg:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <Card className="p-5">
                 <p className="font-bold">Tax by GST rate</p>
                 <table className="w-full text-sm tnum mt-3">

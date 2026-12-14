@@ -92,6 +92,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => { clearInterval(t); evs.forEach((e) => window.removeEventListener(e, touch)); };
   }, [lockMins, logout, router]);
 
+  if (path === "/app/welcome") {
+    return <div className="min-h-dvh bg-soft">{ready ? children : <div className="grid place-items-center py-32 text-mute"><LoaderCircle className="animate-spin" /></div>}</div>;
+  }
+
   const searchBox = (
     <div className="relative w-full">
       <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-mute" />

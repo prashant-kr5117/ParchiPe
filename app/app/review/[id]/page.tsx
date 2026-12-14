@@ -12,7 +12,7 @@ import { matchLine } from "@/lib/match";
 import { uid, useStore } from "@/lib/store";
 import type { BillLine, DocLine, Item, Unit } from "@/lib/types";
 
-const UNITS: Unit[] = ["PCS", "BOX", "KG", "BAG", "LTR", "PKT", "DOZ", "TON"];
+const UNITS: Unit[] = ["PCS", "BOX", "KG", "BAG", "LTR", "PKT", "DOZ", "TON", "MTR", "FT", "SET", "ROLL"];
 
 export default function Review() {
   const { id } = useParams<{ id: string }>();

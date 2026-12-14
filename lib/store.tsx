@@ -90,6 +90,8 @@ interface Api {
   addMember(m: Member): void;
   removeMember(id: string): void;
   reset(): void;
+  /** Onboarding: replace the workspace with a new shop (the plan is kept). */
+  startShop(next: State): void;
 }
 
 const Ctx = createContext<Api | null>(null);
@@ -107,7 +109,7 @@ function payNow(partyId: string, billId: string, paid?: PaidNow): Payment[] {
 }
 
 /** View-only roles (Accountant) can look at everything but every change is ignored. The server refuses them too. */
-const ALWAYS_OK = new Set(["setLang", "tryRole", "logout", "setPlan", "reset"]);
+const ALWAYS_OK = new Set(["setLang", "tryRole", "logout", "setPlan", "reset", "startShop"]);
 function readOnlyGuard(role: Role, api: Api): Api {
   if (can(role, "edit")) return api;
   const out = { ...api } as Record<string, unknown>;
@@ -347,6 +349,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateBusiness: (b) => setState((s) => ({ ...s, business: { ...s.business, ...b } })),
     addMember: (m) => setState((s) => ({ ...s, members: [...s.members, m] })),
     removeMember: (id) => setState((s) => ({ ...s, members: s.members.filter((m) => m.id !== id) })),
+
+    startShop: (next) => {
+      first.current = false;
+      setState((s) => ({ ...next, business: { ...next.business, plan: s.business.plan } }));
+    },
 
     reset: () => {
       try { localStorage.removeItem(KEY); } catch {}

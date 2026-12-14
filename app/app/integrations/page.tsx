@@ -71,7 +71,7 @@ function Integrations() {
     <div>
       <PageHeader title="Integrations" sub="ParchiPe keeps all your data. These platforms receive approved estimates and bills, or bring in business details." />
 
-      <div className="grid lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card className="p-6">
           <div className="flex items-start gap-4">
             <span className="size-12 rounded-xl grid place-items-center text-white font-bold" style={{ background: "#E42527" }}>Z</span>

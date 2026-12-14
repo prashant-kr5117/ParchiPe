@@ -1,4 +1,4 @@
-export type Unit = "PCS" | "BOX" | "KG" | "BAG" | "LTR" | "PKT" | "DOZ" | "TON";
+export type Unit = "PCS" | "BOX" | "KG" | "BAG" | "LTR" | "PKT" | "DOZ" | "TON" | "MTR" | "FT" | "SET" | "ROLL";
 
 export interface Item {
   id: string;

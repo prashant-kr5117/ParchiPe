@@ -5,7 +5,7 @@ import { allowed } from "@/lib/server/auth";
 // the free CPU reader can take a minute or more per photo
 export const maxDuration = 300;
 
-const UNITS = ["PCS", "BOX", "KG", "BAG", "LTR", "PKT", "DOZ", "TON"];
+const UNITS = ["PCS", "BOX", "KG", "BAG", "LTR", "PKT", "DOZ", "TON", "MTR", "FT", "SET", "ROLL"];
 
 const SCHEMA = {
   type: "object",

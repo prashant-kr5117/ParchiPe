@@ -65,7 +65,9 @@ export default function Login() {
                       localStorage.setItem("parchipe-login", JSON.stringify({ phone: digits, at: new Date().toISOString() }));
                       if (!j.db && plan) localStorage.setItem("parchipe-plan", plan);
                     } catch {}
-                    router.push("/app");
+                    let fresh = !!j.shop?.isNew;
+                    try { if (!j.db) fresh = !localStorage.getItem("parchipe-demo-v1") && !localStorage.getItem("parchipe-onboarded"); } catch {}
+                    router.push(fresh ? "/app/welcome" : "/app");
                   })
                   .catch(() => { setBusy(false); setErr("No internet connection. Please try again."); });
               }

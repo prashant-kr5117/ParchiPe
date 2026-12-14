@@ -9,7 +9,7 @@ import { money } from "@/lib/gst";
 import { uid, useStore } from "@/lib/store";
 import type { Item, Unit } from "@/lib/types";
 
-const UNITS: Unit[] = ["PCS", "BOX", "KG", "BAG", "LTR", "PKT", "DOZ", "TON"];
+const UNITS: Unit[] = ["PCS", "BOX", "KG", "BAG", "LTR", "PKT", "DOZ", "TON", "MTR", "FT", "SET", "ROLL"];
 
 export default function ItemsPage() {
   return <Suspense><Items /></Suspense>;

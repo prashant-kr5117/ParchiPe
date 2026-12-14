@@ -106,7 +106,7 @@ export default function Insights() {
         <Stat label="Recovered after reminders" value={money0(d.recovered)} sub="Paid within 7 days of a reminder" tone="violet" icon={<TrendingUp size={16} />} />
       </div>
 
-      <div className="grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-5">
         <Card className="p-5">
           <p className="font-bold text-[17px]">Sales, last 8 weeks</p>
           <div className="mt-6 h-48 flex items-end gap-3">
@@ -140,7 +140,7 @@ export default function Insights() {
         </Card>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card className="p-5">
           <p className="font-bold text-[17px]">Top items</p>
           <ul className="mt-4 space-y-3">
@@ -165,7 +165,7 @@ export default function Insights() {
         </Card>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card className="p-5">
           <p className="font-bold text-[17px]">Best customers</p>
           <ul className="mt-2">

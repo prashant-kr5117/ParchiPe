@@ -53,6 +53,10 @@ const UNIT_WORDS: [RegExp, Unit][] = [
   [/^(pkt|pkts|packet|packets|pack|पैकेट|पाकेट)$/i, "PKT"],
   [/^(doz|dozen|dz|दर्जन)$/i, "DOZ"],
   [/^(ton|tons|टन)$/i, "TON"],
+  [/^(m|mtr|mtrs|meter|metre|meters|मीटर)$/i, "MTR"],
+  [/^(ft|feet|foot|फुट|फीट)$/i, "FT"],
+  [/^(set|sets|सेट)$/i, "SET"],
+  [/^(roll|rolls|coil|बंडल|रोल)$/i, "ROLL"],
   [/^(pc|pcs|nos|no|piece|pieces|पीस|नग)$/i, "PCS"],
 ];
 const unitOf = (w?: string): Unit | undefined => (w ? UNIT_WORDS.find(([re]) => re.test(w.replace(/[.,:]+$/, "")))?.[1] : undefined);

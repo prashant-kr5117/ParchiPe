@@ -102,9 +102,12 @@ export default function Settings() {
       </Card>
 
       <Card className="p-5 sm:p-6 mt-5 border-bad/30">
-        <p className="font-bold text-lg">Demo data</p>
-        <p className="text-sm text-mute">Everything in this prototype is saved in this browser. Reset to start again with the sample shop.</p>
-        <Button variant="danger" className="mt-3" onClick={() => { if (window.confirm("Reset all demo data? Your changes in this browser will be lost.")) { reset(); setTimeout(() => location.reload(), 50); } }}><RefreshCw size={16} />Reset demo data</Button>
+        <p className="font-bold text-lg">Start again</p>
+        <p className="text-sm text-mute">Set up your own shop with items for your trade, or go back to the sample shop. Both replace what is here now.</p>
+        <div className="flex flex-wrap gap-2 mt-3">
+          <Link href="/app/welcome" className="inline-flex items-center h-11 px-4 rounded-xl bg-teal text-white font-semibold hover:bg-teal-dark">Set up my own shop</Link>
+          <Button variant="danger" onClick={() => { if (window.confirm("Reset all demo data? Your changes in this browser will be lost.")) { reset(); setTimeout(() => location.reload(), 50); } }}><RefreshCw size={16} />Reset to sample shop</Button>
+        </div>
       </Card>
       <Toast msg={toast} onDone={() => setToast(null)} />
     </div>

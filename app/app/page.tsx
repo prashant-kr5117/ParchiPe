@@ -98,7 +98,28 @@ export default function Home() {
         <Stat label={hi ? "खुले एस्टिमेट" : "Open estimates"} value={money0(d.openEstV)} sub={`${d.openEst} ${hi ? "एस्टिमेट" : "not yet pakka"}`} tone="violet" icon={<ClipboardList size={16} />} href="/app/estimates" />
       </div>
 
-      <div className="grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-5 sm:gap-6">
+      {state.bills.length === 0 && (
+        <Card className="p-5">
+          <p className="font-bold text-[17px]">{hi ? "शुरुआत के 4 कदम" : "First steps for your shop"}</p>
+          <ol className="mt-3 grid sm:grid-cols-2 gap-2.5">
+            {([
+              ["/app/capture", hi ? "पहली पर्ची स्कैन करें" : "Scan your first parchi", hi ? "फ़ोटो लें, हम पढ़ेंगे" : "Take a photo, we read it", state.docs.length > 0],
+              ["/app/items", hi ? "आइटम के रेट जाँचें" : "Check your item rates", hi ? "रेट, GST और स्टॉक" : "Rates, GST and stock", state.items.some((i) => i.stock !== undefined)],
+              ["/app/parties", hi ? "ग्राहक जोड़ें" : "Add your regular customers", hi ? "उधार और रिमाइंडर के लिए" : "For udhaar and reminders", state.parties.length > 1],
+              ["/app/settings", hi ? "UPI और लोगो जोड़ें" : "Add UPI ID and logo", hi ? "बिल पर QR छपेगा" : "Bills get a pay QR", !!state.business.upiId],
+            ] as const).map(([href, title, sub, done], i) => (
+              <li key={href}>
+                <Link href={href} className={cls("flex items-center gap-3 rounded-xl border p-3.5 hover:bg-soft", done ? "border-ok/30 bg-ok-50/50" : "border-line")}>
+                  <span className={cls("size-8 rounded-full grid place-items-center text-sm font-bold", done ? "bg-ok text-white" : "bg-soft text-mute")}>{done ? "✓" : i + 1}</span>
+                  <span className="min-w-0"><span className="block font-semibold truncate">{title}</span><span className="block text-xs text-mute">{sub}</span></span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-5 sm:gap-6">
         <Card>
           <div className="px-5 pt-5 pb-2 flex items-center justify-between">
             <p className="font-bold text-[17px]">{hi ? "आपका ध्यान चाहिए" : "Needs your attention"}</p>
