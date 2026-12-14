@@ -32,6 +32,8 @@ export interface Party {
   creditDays?: number; // udhaar due after this many days (default 15)
   promise?: { amount: number; date: string; note?: string }; // customer promised to pay
   dispute?: string; // customer disputes the amount: what they say
+  /** Language for WhatsApp reminders and messages to this customer. */
+  lang?: Lang;
 }
 
 export type PartyKind = "retail" | "contractor" | "plumber" | "electrician" | "dealer" | "builder";
@@ -174,7 +176,7 @@ export interface Member {
 
 export type SampleId = "kirana" | "fmcg";
 
-export type Lang = "en" | "hi";
+export type Lang = "en" | "hi" | "gu" | "mr" | "pa" | "bn" | "ta" | "te" | "kn";
 
 export interface State {
   lang: Lang;

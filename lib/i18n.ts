@@ -36,6 +36,44 @@ const dict = {
 
 export type Key = keyof typeof dict;
 
+/** Languages offered. Menus and the WhatsApp reminder are translated; other screens fall back to English. */
+export const LANGS: { id: Lang; name: string; en: string }[] = [
+  { id: "en", name: "English", en: "English" },
+  { id: "hi", name: "हिंदी", en: "Hindi" },
+  { id: "gu", name: "ગુજરાતી", en: "Gujarati" },
+  { id: "mr", name: "मराठी", en: "Marathi" },
+  { id: "pa", name: "ਪੰਜਾਬੀ", en: "Punjabi" },
+  { id: "bn", name: "বাংলা", en: "Bengali" },
+  { id: "ta", name: "தமிழ்", en: "Tamil" },
+  { id: "te", name: "తెలుగు", en: "Telugu" },
+  { id: "kn", name: "ಕನ್ನಡ", en: "Kannada" },
+];
+
+type Other = Exclude<Lang, "en" | "hi">;
+const more: Record<Other, Partial<Record<Key, string>>> = {
+  gu: { dashboard: "હોમ", udhaar: "ઉધાર ખાતું", udhaarShort: "ઉધાર", customers: "ગ્રાહકો", parties: "ગ્રાહકો", more: "વધુ", scan: "સ્કેન", money: "પૈસા", capture: "પરચી સ્કેન કરો", documents: "સ્કેન કરેલી પરચીઓ", bills: "બિલ", estimates: "એસ્ટિમેટ", newBill: "નવું બિલ", items: "માલ", reports: "રિપોર્ટ", insights: "માહિતી", security: "સુરક્ષા", settings: "સેટિંગ્સ", integrations: "ઇન્ટિગ્રેશન", work: "બિલિંગ", records: "દુકાન", search: "બિલ, માલ, ગ્રાહક શોધો" },
+  mr: { dashboard: "होम", udhaar: "उधारी खाते", udhaarShort: "उधारी", customers: "ग्राहक", parties: "ग्राहक", more: "अधिक", scan: "स्कॅन", money: "पैसे", capture: "पावती स्कॅन करा", documents: "स्कॅन केलेल्या पावत्या", bills: "बिले", estimates: "अंदाजपत्रक", newBill: "नवीन बिल", items: "माल", reports: "अहवाल", insights: "माहिती", security: "सुरक्षा", settings: "सेटिंग्ज", integrations: "इंटिग्रेशन", work: "बिलिंग", records: "दुकान", search: "बिल, माल, ग्राहक शोधा" },
+  pa: { dashboard: "ਹੋਮ", udhaar: "ਉਧਾਰ ਖਾਤਾ", udhaarShort: "ਉਧਾਰ", customers: "ਗਾਹਕ", parties: "ਗਾਹਕ", more: "ਹੋਰ", scan: "ਸਕੈਨ", money: "ਪੈਸਾ", capture: "ਪਰਚੀ ਸਕੈਨ ਕਰੋ", documents: "ਸਕੈਨ ਕੀਤੀਆਂ ਪਰਚੀਆਂ", bills: "ਬਿੱਲ", estimates: "ਐਸਟੀਮੇਟ", newBill: "ਨਵਾਂ ਬਿੱਲ", items: "ਸਾਮਾਨ", reports: "ਰਿਪੋਰਟ", insights: "ਜਾਣਕਾਰੀ", security: "ਸੁਰੱਖਿਆ", settings: "ਸੈਟਿੰਗਾਂ", integrations: "ਇੰਟੀਗ੍ਰੇਸ਼ਨ", work: "ਬਿਲਿੰਗ", records: "ਦੁਕਾਨ", search: "ਬਿੱਲ, ਸਾਮਾਨ, ਗਾਹਕ ਲੱਭੋ" },
+  bn: { dashboard: "হোম", udhaar: "বাকি খাতা", udhaarShort: "বাকি", customers: "গ্রাহক", parties: "গ্রাহক", more: "আরও", scan: "স্ক্যান", money: "টাকা", capture: "পরচি স্ক্যান করুন", documents: "স্ক্যান করা পরচি", bills: "বিল", estimates: "এস্টিমেট", newBill: "নতুন বিল", items: "মাল", reports: "রিপোর্ট", insights: "তথ্য", security: "সুরক্ষা", settings: "সেটিংস", integrations: "ইন্টিগ্রেশন", work: "বিলিং", records: "দোকান", search: "বিল, মাল, গ্রাহক খুঁজুন" },
+  ta: { dashboard: "முகப்பு", udhaar: "கடன் கணக்கு", udhaarShort: "கடன்", customers: "வாடிக்கையாளர்கள்", parties: "வாடிக்கையாளர்கள்", more: "மேலும்", scan: "ஸ்கேன்", money: "பணம்", capture: "சீட்டை ஸ்கேன் செய்", documents: "ஸ்கேன் செய்த சீட்டுகள்", bills: "பில்கள்", estimates: "மதிப்பீடுகள்", newBill: "புதிய பில்", items: "பொருட்கள்", reports: "அறிக்கைகள்", insights: "தகவல்", security: "பாதுகாப்பு", settings: "அமைப்புகள்", integrations: "இணைப்புகள்", work: "பில்லிங்", records: "கடை", search: "பில், பொருள், வாடிக்கையாளர் தேடு" },
+  te: { dashboard: "హోమ్", udhaar: "అప్పు ఖాతా", udhaarShort: "అప్పు", customers: "కస్టమర్లు", parties: "కస్టమర్లు", more: "మరిన్ని", scan: "స్కాన్", money: "డబ్బు", capture: "చీటీ స్కాన్ చేయండి", documents: "స్కాన్ చేసిన చీటీలు", bills: "బిల్లులు", estimates: "అంచనాలు", newBill: "కొత్త బిల్లు", items: "సరుకులు", reports: "రిపోర్టులు", insights: "సమాచారం", security: "భద్రత", settings: "సెట్టింగ్‌లు", integrations: "ఇంటిగ్రేషన్లు", work: "బిల్లింగ్", records: "షాపు", search: "బిల్లు, సరుకు, కస్టమర్ వెతకండి" },
+  kn: { dashboard: "ಮುಖಪುಟ", udhaar: "ಸಾಲದ ಖಾತೆ", udhaarShort: "ಸಾಲ", customers: "ಗ್ರಾಹಕರು", parties: "ಗ್ರಾಹಕರು", more: "ಇನ್ನಷ್ಟು", scan: "ಸ್ಕ್ಯಾನ್", money: "ಹಣ", capture: "ಚೀಟಿ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ", documents: "ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ಚೀಟಿಗಳು", bills: "ಬಿಲ್‌ಗಳು", estimates: "ಅಂದಾಜುಗಳು", newBill: "ಹೊಸ ಬಿಲ್", items: "ಸರಕು", reports: "ವರದಿಗಳು", insights: "ಮಾಹಿತಿ", security: "ಭದ್ರತೆ", settings: "ಸೆಟ್ಟಿಂಗ್‌ಗಳು", integrations: "ಸಂಯೋಜನೆಗಳು", work: "ಬಿಲ್ಲಿಂಗ್", records: "ಅಂಗಡಿ", search: "ಬಿಲ್, ಸರಕು, ಗ್ರಾಹಕ ಹುಡುಕಿ" },
+};
+
 export function t(lang: Lang, key: Key) {
-  return dict[key][lang];
+  if (lang === "en" || lang === "hi") return dict[key][lang];
+  return more[lang]?.[key] ?? dict[key].en;
 }
+
+/** Words in the WhatsApp message that goes with a bill. */
+export const BILL_WORDS: Record<Lang, { inv: string; est: string; total: string; paid: string; bal: string; pay: string; thanks: string }> = {
+  en: { inv: "Tax invoice", est: "Estimate", total: "Total", paid: "Paid", bal: "Balance", pay: "Pay by UPI", thanks: "Thank you!" },
+  hi: { inv: "टैक्स इनवॉइस", est: "एस्टिमेट", total: "कुल", paid: "जमा", bal: "बाकी", pay: "UPI से भुगतान करें", thanks: "धन्यवाद!" },
+  gu: { inv: "ટેક્સ ઇન્વૉઇસ", est: "એસ્ટિમેટ", total: "કુલ", paid: "ચૂકવેલ", bal: "બાકી", pay: "UPI થી ચૂકવો", thanks: "આભાર!" },
+  mr: { inv: "टॅक्स इनव्हॉइस", est: "अंदाजपत्रक", total: "एकूण", paid: "भरलेले", bal: "बाकी", pay: "UPI ने भरा", thanks: "धन्यवाद!" },
+  pa: { inv: "ਟੈਕਸ ਇਨਵੌਇਸ", est: "ਐਸਟੀਮੇਟ", total: "ਕੁੱਲ", paid: "ਜਮ੍ਹਾ", bal: "ਬਾਕੀ", pay: "UPI ਨਾਲ ਭੁਗਤਾਨ ਕਰੋ", thanks: "ਧੰਨਵਾਦ!" },
+  bn: { inv: "ট্যাক্স ইনভয়েস", est: "এস্টিমেট", total: "মোট", paid: "জমা", bal: "বাকি", pay: "UPI দিয়ে পেমেন্ট করুন", thanks: "ধন্যবাদ!" },
+  ta: { inv: "வரி விலைப்பட்டியல்", est: "மதிப்பீடு", total: "மொத்தம்", paid: "செலுத்தியது", bal: "நிலுவை", pay: "UPI மூலம் செலுத்துங்கள்", thanks: "நன்றி!" },
+  te: { inv: "ట్యాక్స్ ఇన్వాయిస్", est: "అంచనా", total: "మొత్తం", paid: "చెల్లించినది", bal: "బాకీ", pay: "UPI ద్వారా చెల్లించండి", thanks: "ధన్యవాదాలు!" },
+  kn: { inv: "ತೆರಿಗೆ ಇನ್‌ವಾಯ್ಸ್", est: "ಅಂದಾಜು", total: "ಒಟ್ಟು", paid: "ಪಾವತಿಸಿದ್ದು", bal: "ಬಾಕಿ", pay: "UPI ಮೂಲಕ ಪಾವತಿಸಿ", thanks: "ಧನ್ಯವಾದಗಳು!" },
+};

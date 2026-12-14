@@ -4,13 +4,14 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  BarChart3, Bell, BookOpen, Eye, Lightbulb, Lock, ShieldCheck, ClipboardList, FileText, Home, LoaderCircle, LogOut, MoreHorizontal, Package, Plug, Plus, Receipt, ScanLine, Search, Settings, Users, X,
+  BarChart3, Bell, BookOpen, Eye, Languages, Lightbulb, Lock, ShieldCheck, ClipboardList, FileText, Home, LoaderCircle, LogOut, MoreHorizontal, Package, Plug, Plus, Receipt, ScanLine, Search, Settings, Users, X,
 } from "lucide-react";
 import { Logo } from "./Logo";
 import { Avatar, cls } from "./ui";
 import { planById } from "@/lib/plans";
 import { useStore } from "@/lib/store";
-import { t, type Key } from "@/lib/i18n";
+import { LANGS, t, type Key } from "@/lib/i18n";
+import type { Lang } from "@/lib/types";
 import { ledgers } from "@/lib/ledger";
 import { todayISO } from "@/lib/seed";
 import { can, pageAllowed } from "@/lib/roles";
@@ -114,10 +115,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   const langToggle = (
-    <div className="flex rounded-xl bg-soft p-1 text-sm font-semibold" role="group" aria-label="Language">
-      <button onClick={() => setLang("en")} className={cls("px-3 h-8 rounded-lg", lang === "en" ? "bg-white shadow-card text-ink" : "text-mute")}>EN</button>
-      <button onClick={() => setLang("hi")} className={cls("px-3 h-8 rounded-lg", lang === "hi" ? "bg-white shadow-card text-ink" : "text-mute")}>हिं</button>
-    </div>
+    <label className="relative flex items-center rounded-xl bg-soft h-10 pl-3 pr-2 text-sm font-semibold" title="Language">
+      <Languages size={16} className="text-mute" />
+      <select id="app-lang" aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value as Lang)} className="appearance-none bg-transparent pl-2 pr-1 h-full outline-none cursor-pointer">
+        {LANGS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+      </select>
+    </label>
   );
 
   const navList = (onPick?: () => void) => NAV.map((g) => (

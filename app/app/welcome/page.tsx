@@ -10,6 +10,7 @@ import { STATES, validateGstin } from "@/lib/gst";
 import { seedState } from "@/lib/seed";
 import { TRADES, freshState, starterItems, type Trade } from "@/lib/starter";
 import { useStore } from "@/lib/store";
+import { LANGS } from "@/lib/i18n";
 import type { Business, Lang } from "@/lib/types";
 
 const ICON: Record<Trade, typeof Store> = { sanitary: Droplets, hardware: Hammer, electrical: Zap, paints: Paintbrush, kirana: ShoppingBasket, other: Store };
@@ -111,11 +112,11 @@ export default function Welcome() {
         {step === 2 && (
           <>
             <h1 className="text-2xl font-bold tracking-tight">Which language for the app?</h1>
-            <p className="text-mute mt-1">Bills can still print in English. Parchis in Hindi or English are read either way.</p>
-            <div className="grid grid-cols-2 gap-3 mt-5">
-              {([["en", "English", "Simple English"], ["hi", "हिंदी", "आसान हिंदी"]] as const).map(([v, name, sub]) => (
-                <button key={v} type="button" onClick={() => setL(v)} className={cls("rounded-2xl border-2 p-5 text-left", lang === v ? "border-teal bg-teal-50" : "border-line hover:bg-soft")}>
-                  <p className="text-xl font-bold">{name}</p><p className="text-sm text-mute">{sub}</p>
+            <p className="text-mute mt-1">Menus and WhatsApp reminders use this language; other screens are in English or Hindi for now. Parchis in Hindi or English are read either way.</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-5">
+              {LANGS.map((l) => (
+                <button key={l.id} type="button" onClick={() => setL(l.id)} className={cls("rounded-2xl border-2 p-4 text-left", lang === l.id ? "border-teal bg-teal-50" : "border-line hover:bg-soft")}>
+                  <p className="text-lg font-bold">{l.name}</p><p className="text-xs text-mute">{l.en}</p>
                 </button>
               ))}
             </div>

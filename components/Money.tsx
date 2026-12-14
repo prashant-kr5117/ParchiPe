@@ -7,7 +7,7 @@ import { money0 } from "@/lib/gst";
 import { upiLink, waLink, type PartyLedger } from "@/lib/ledger";
 import { todayISO } from "@/lib/seed";
 import { useStore } from "@/lib/store";
-import type { Business, Party, PayMode } from "@/lib/types";
+import type { Business, Lang, Party, PayMode } from "@/lib/types";
 
 export const MODES: { v: PayMode; label: string; icon: typeof Banknote }[] = [
   { v: "cash", label: "Cash", icon: Banknote },
@@ -72,13 +72,24 @@ export function PaymentModal({ open, onClose, party, billId, suggested, onSaved 
   );
 }
 
-export function reminderText(b: Business, l: PartyLedger, lang: "en" | "hi") {
+/** Greeting, "your balance at {shop} is {amount}", "pay by UPI", "thank you" in each language. */
+const REMIND: Record<Lang, { hi: (n: string) => string; due: (shop: string, amt: string) => string; upi: string; thanks: string }> = {
+  en: { hi: (n) => `Namaste ${n} ji,`, due: (s, a) => `A friendly reminder from ${s}. Your balance is ${a}:`, upi: "Pay by UPI", thanks: "Thank you" },
+  hi: { hi: (n) => `नमस्ते ${n} जी,`, due: (s, a) => `${s} में आपका ${a} बकाया है:`, upi: "UPI से भुगतान करें", thanks: "धन्यवाद" },
+  gu: { hi: (n) => `નમસ્તે ${n} જી,`, due: (s, a) => `${s} માં આપનું ${a} બાકી છે:`, upi: "UPI થી ચૂકવણી કરો", thanks: "આભાર" },
+  mr: { hi: (n) => `नमस्कार ${n} जी,`, due: (s, a) => `${s} येथे आपली ${a} रक्कम बाकी आहे:`, upi: "UPI ने पैसे भरा", thanks: "धन्यवाद" },
+  pa: { hi: (n) => `ਸਤ ਸ੍ਰੀ ਅਕਾਲ ${n} ਜੀ,`, due: (s, a) => `${s} ਵਿੱਚ ਤੁਹਾਡਾ ${a} ਬਾਕੀ ਹੈ:`, upi: "UPI ਨਾਲ ਭੁਗਤਾਨ ਕਰੋ", thanks: "ਧੰਨਵਾਦ" },
+  bn: { hi: (n) => `নমস্কার ${n},`, due: (s, a) => `${s}-এ আপনার ${a} বাকি আছে:`, upi: "UPI দিয়ে পেমেন্ট করুন", thanks: "ধন্যবাদ" },
+  ta: { hi: (n) => `வணக்கம் ${n},`, due: (s, a) => `${s} கடையில் உங்கள் நிலுவை ${a}:`, upi: "UPI மூலம் செலுத்துங்கள்", thanks: "நன்றி" },
+  te: { hi: (n) => `నమస్కారం ${n} గారు,`, due: (s, a) => `${s} లో మీ బాకీ ${a}:`, upi: "UPI ద్వారా చెల్లించండి", thanks: "ధన్యవాదాలు" },
+  kn: { hi: (n) => `ನಮಸ್ಕಾರ ${n} ಅವರೇ,`, due: (s, a) => `${s} ನಲ್ಲಿ ನಿಮ್ಮ ಬಾಕಿ ${a}:`, upi: "UPI ಮೂಲಕ ಪಾವತಿಸಿ", thanks: "ಧನ್ಯವಾದಗಳು" },
+};
+
+export function reminderText(b: Business, l: PartyLedger, lang: Lang) {
+  const w = REMIND[l.party.lang ?? lang] ?? REMIND.en;
   const lines = l.open.slice(0, 6).map((o) => `• ${o.bill.number} (${o.bill.date.split("-").reverse().join("/")}): ${money0(o.due)}`).join("\n");
   const pay = b.upiId ? upiLink(b.upiId, b.name, l.balance, `Payment to ${b.name}`) : "";
-  if (lang === "hi") {
-    return `नमस्ते ${l.party.name} जी,\n${b.name} में आपका ${money0(l.balance)} बकाया है:\n${lines}\n\nUPI से भुगतान करें: ${b.upiId}${pay ? `\n${pay}` : ""}\n\nधन्यवाद 🙏`;
-  }
-  return `Namaste ${l.party.name} ji,\nA friendly reminder from ${b.name}. Your balance is ${money0(l.balance)}:\n${lines}\n\nPay by UPI: ${b.upiId}${pay ? `\n${pay}` : ""}\n\nThank you 🙏`;
+  return `${w.hi(l.party.name)}\n${w.due(b.name, money0(l.balance))}\n${lines}${b.upiId ? `\n\n${w.upi}: ${b.upiId}${pay ? `\n${pay}` : ""}` : ""}\n\n${w.thanks} 🙏`;
 }
 
 /** Opens WhatsApp with the reminder filled in and writes it to the reminder log. */

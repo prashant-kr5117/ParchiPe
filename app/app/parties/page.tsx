@@ -7,6 +7,7 @@ import { ChevronRight, Plus, Search, Users } from "lucide-react";
 import { Avatar, Button, Card, Chips, Empty, Field, Modal, PageHeader, Pill, Toast, cls } from "@/components/ui";
 import { STATES, money0, validateGstin } from "@/lib/gst";
 import { KIND_LABEL } from "@/lib/labels";
+import { LANGS } from "@/lib/i18n";
 import { ledgers } from "@/lib/ledger";
 import { todayISO } from "@/lib/seed";
 import { uid, useStore } from "@/lib/store";
@@ -132,6 +133,12 @@ function PartyForm({ party, onSave }: { party: Party; onSave(p: Party): void }) 
       </Field>
       <Field label="Udhaar allowed for (days)" hint="Bills on credit fall due after this many days.">
         <input id="pt-credit" className="field tnum" inputMode="numeric" value={f.creditDays ?? 15} onChange={(e) => setF({ ...f, creditDays: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
+      </Field>
+      <Field label="Language for WhatsApp messages" hint="Payment reminders go to this customer in this language.">
+        <select id="pt-lang" className="field" value={f.lang ?? ""} onChange={(e) => setF({ ...f, lang: (e.target.value || undefined) as Party["lang"] })}>
+          <option value="">Same as the app</option>
+          {LANGS.map((l) => <option key={l.id} value={l.id}>{l.name} · {l.en}</option>)}
+        </select>
       </Field>
       <Field label="GSTIN (optional)" hint={<span className={g.ok ? "text-ok" : "text-bad"}>{g.message}</span>}>
         <input id="pt-gstin" className="field uppercase tracking-wide" maxLength={15} value={f.gstin ?? ""} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} />

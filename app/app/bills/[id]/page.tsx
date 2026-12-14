@@ -9,6 +9,7 @@ import { MODES, PaymentModal } from "@/components/Money";
 import { Button, Card, Chips, Empty, LinkButton, Modal, Pill, Toast, cls } from "@/components/ui";
 import { billTotals, money, money0 } from "@/lib/gst";
 import { billDue, upiLink, waLink } from "@/lib/ledger";
+import { BILL_WORDS } from "@/lib/i18n";
 import { todayISO } from "@/lib/seed";
 import { can } from "@/lib/roles";
 import { useStore } from "@/lib/store";
@@ -49,10 +50,11 @@ export default function BillPage() {
   const est: EstStatus | undefined = !isInv ? (converted ? "accepted" : bill.estStatus ?? "draft") : undefined;
 
   const b = state.business;
-  const payLine = isInv && due > 0 && b.upiId ? `\nPay ${money0(due)} by UPI: ${upiLink(b.upiId, b.name, due, bill.number)}` : "";
-  const message = `${b.name}\n${isInv ? "Tax invoice" : "Estimate"} ${bill.number} · ${bill.date.split("-").reverse().join("/")}\n` +
+  const w = BILL_WORDS[party?.lang ?? state.lang] ?? BILL_WORDS.en;
+  const payLine = isInv && due > 0 && b.upiId ? `\n${w.pay} ${money0(due)}: ${upiLink(b.upiId, b.name, due, bill.number)}` : "";
+  const message = `${b.name}\n${isInv ? w.inv : w.est} ${bill.number} · ${bill.date.split("-").reverse().join("/")}\n` +
     bill.lines.slice(0, 12).map((l) => `• ${l.name} × ${l.qty} ${l.unit}`).join("\n") +
-    `\nTotal: ${money(t.total)}${isInv && paid > 0 && due > 0 ? `\nPaid: ${money(paid)} · Balance: ${money(due)}` : ""}${payLine}\n\nThank you!`;
+    `\n${w.total}: ${money(t.total)}${isInv && paid > 0 && due > 0 ? `\n${w.paid}: ${money(paid)} · ${w.bal}: ${money(due)}` : ""}${payLine}\n\n${w.thanks}`;
 
   function share() {
     store.markSent(bill!.id);
