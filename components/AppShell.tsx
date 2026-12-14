@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  BarChart3, Bell, BookOpen, ClipboardList, FileText, Home, LoaderCircle, LogOut, MoreHorizontal, Package, Plug, Plus, Receipt, ScanLine, Search, Settings, Users, X,
+  BarChart3, Bell, BookOpen, Lightbulb, ClipboardList, FileText, Home, LoaderCircle, LogOut, MoreHorizontal, Package, Plug, Plus, Receipt, ScanLine, Search, Settings, Users, X,
 } from "lucide-react";
 import { Logo } from "./Logo";
 import { Avatar, cls } from "./ui";
@@ -31,6 +31,7 @@ const NAV: { group: Key; links: Link_[] }[] = [
   { group: "records", links: [
     { href: "/app/items", key: "items", icon: Package },
     { href: "/app/reports", key: "reports", icon: BarChart3 },
+    { href: "/app/insights", key: "insights", icon: Lightbulb },
     { href: "/app/integrations", key: "integrations", icon: Plug },
     { href: "/app/settings", key: "settings", icon: Settings },
   ] },
