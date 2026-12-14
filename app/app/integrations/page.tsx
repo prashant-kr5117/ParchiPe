@@ -4,7 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { BadgeCheck, Check, Clock, Download, ExternalLink, Link2, Unplug } from "lucide-react";
 import { Button, Card, PageHeader, Pill, Toast, cls } from "@/components/ui";
-import { billsCSV, download, itemsCSV, tallyXML } from "@/lib/export";
+import { billsCSV, download, itemsCSV } from "@/lib/export";
+import { TallyCard } from "@/components/TallyCard";
 import { useStore } from "@/lib/store";
 import { usePlan, useZohoStatus } from "@/lib/zoho-client";
 import { planById, type PlanId } from "@/lib/plans";
@@ -104,6 +105,7 @@ function Integrations() {
           </>}
         </Card>
 
+        <TallyCard />
         <Card className="p-6">
           <div className="flex items-start gap-4">
             <span className="size-12 rounded-xl grid place-items-center text-white font-bold text-sm" style={{ background: "#1F4E8C" }}>GST</span>
@@ -150,7 +152,6 @@ function Integrations() {
       <div className="flex flex-wrap gap-2 mt-3">
         <Button variant="secondary" onClick={() => download("parchipe-bills.csv", billsCSV(state.bills, state.business, state.parties), "text/csv")}><Download size={16} />Bills (Excel / CSV)</Button>
         <Button variant="secondary" onClick={() => download("parchipe-items.csv", itemsCSV(state.items), "text/csv")}><Download size={16} />Items (Excel / CSV)</Button>
-        <Button variant="secondary" onClick={() => download("parchipe-tally-vouchers.xml", tallyXML(state.bills, state.business, state.parties), "application/xml")}><Download size={16} />Tally XML</Button>
         <Button variant="secondary" onClick={() => download("parchipe-backup.json", JSON.stringify(state, null, 2), "application/json")}><ExternalLink size={16} />Full backup (JSON)</Button>
       </div>
       <Toast msg={toast} onDone={() => setToast(null)} />

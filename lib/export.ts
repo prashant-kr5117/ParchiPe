@@ -1,5 +1,5 @@
 import { billTotals, lineTaxable, round2 } from "./gst";
-import type { Bill, Business, Item, Party } from "./types";
+import type { Bill, Business, Item, Party, Payment } from "./types";
 
 export function download(filename: string, content: string, type = "text/plain") {
   const blob = new Blob([content], { type: `${type};charset=utf-8` });
@@ -63,19 +63,69 @@ export function parseCSV(text: string): string[][] {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const tdate = (d: string) => d.replace(/-/g, "");
 
-/**
- * Tally XML for importing sales vouchers (Gateway of Tally → Import → Transactions).
- * Ledger names must already exist in Tally: the party, "Sales", "CGST", "SGST", "IGST" and "Round Off".
- * This is a draft format for the demo: verify it on a test company before importing real data.
- */
-export function tallyXML(bills: Bill[], business: Business, parties: Party[]) {
-  const vouchers = bills.filter((b) => b.type === "invoice" && b.status === "final").map((b) => {
+/** Tally import file. Choose what goes in: ledgers (masters), sales vouchers and receipts. */
+export interface TallyOptions {
+  from?: string; // yyyy-mm-dd, inclusive
+  to?: string;
+  masters?: boolean; // create customer ledgers and Sales / GST / Round Off ledgers
+  sales?: boolean; // tax invoices as Sales vouchers
+  receipts?: boolean; // payments received as Receipt vouchers
+}
+
+const amt = (n: number) => round2(n).toFixed(2);
+const inRange = (d: string, o: TallyOptions) => (!o.from || d >= o.from) && (!o.to || d <= o.to);
+const ledgerName = (p?: Party) => (p ? p.name : "Cash");
+/** Tally needs unique ledger names: two customers with the same name get their city added. */
+function names(parties: Party[]) {
+  const count = new Map<string, number>();
+  parties.forEach((p) => count.set(p.name, (count.get(p.name) ?? 0) + 1));
+  return new Map(parties.map((p) => [p.id, (count.get(p.name) ?? 0) > 1 ? `${p.name} (${p.city ?? p.id})` : ledgerName(p)]));
+}
+
+function mastersXML(business: Business, parties: Party[], nm: Map<string, string>) {
+  const tax = (name: string, head: string) => `    <TALLYMESSAGE xmlns:UDF="TallyUDF">
+     <LEDGER NAME="${esc(name)}" ACTION="Create">
+      <NAME>${esc(name)}</NAME>
+      <PARENT>Duties &amp; Taxes</PARENT>
+      <TAXTYPE>GST</TAXTYPE>
+      <GSTDUTYHEAD>${head}</GSTDUTYHEAD>
+     </LEDGER>
+    </TALLYMESSAGE>`;
+  const plain = (name: string, parent: string) => `    <TALLYMESSAGE xmlns:UDF="TallyUDF">
+     <LEDGER NAME="${esc(name)}" ACTION="Create">
+      <NAME>${esc(name)}</NAME>
+      <PARENT>${esc(parent)}</PARENT>
+     </LEDGER>
+    </TALLYMESSAGE>`;
+  const party = (p: Party) => `    <TALLYMESSAGE xmlns:UDF="TallyUDF">
+     <LEDGER NAME="${esc(nm.get(p.id)!)}" ACTION="Create">
+      <NAME>${esc(nm.get(p.id)!)}</NAME>
+      <PARENT>${p.type === "supplier" ? "Sundry Creditors" : "Sundry Debtors"}</PARENT>
+      <ISBILLWISEON>Yes</ISBILLWISEON>
+      <COUNTRYOFRESIDENCE>India</COUNTRYOFRESIDENCE>
+      <LEDSTATENAME>${esc(p.state || business.state)}</LEDSTATENAME>
+      <GSTREGISTRATIONTYPE>${p.gstin ? "Regular" : "Unregistered/Consumer"}</GSTREGISTRATIONTYPE>${p.gstin ? `
+      <PARTYGSTIN>${esc(p.gstin)}</PARTYGSTIN>` : ""}${p.phone ? `
+      <LEDGERMOBILE>${esc(p.phone.replace(/\s/g, ""))}</LEDGERMOBILE>` : ""}${p.address ? `
+      <ADDRESS.LIST TYPE="String"><ADDRESS>${esc(p.address)}</ADDRESS></ADDRESS.LIST>` : ""}
+     </LEDGER>
+    </TALLYMESSAGE>`;
+  return [
+    plain("Sales", "Sales Accounts"), plain("Round Off", "Indirect Expenses"),
+    tax("CGST", "Central Tax"), tax("SGST", "State Tax"), tax("IGST", "Integrated Tax"),
+    ...parties.filter((p) => p.name !== "Cash").map(party),
+  ];
+}
+
+function salesXML(bills: Bill[], business: Business, parties: Party[], nm: Map<string, string>) {
+  return bills.map((b) => {
     const p = parties.find((x) => x.id === b.partyId);
+    const party = p ? nm.get(p.id)! : "Cash";
     const t = billTotals(b, business, parties);
-    const entry = (ledger: string, amount: number, positive: boolean) =>
-      `      <ALLLEDGERENTRIES.LIST>\n        <LEDGERNAME>${esc(ledger)}</LEDGERNAME>\n        <ISDEEMEDPOSITIVE>${positive ? "Yes" : "No"}</ISDEEMEDPOSITIVE>\n        <AMOUNT>${round2(amount).toFixed(2)}</AMOUNT>\n      </ALLLEDGERENTRIES.LIST>`;
+    const entry = (ledger: string, amount: number, positive: boolean, bill?: boolean) =>
+      `      <ALLLEDGERENTRIES.LIST>\n        <LEDGERNAME>${esc(ledger)}</LEDGERNAME>\n        <ISDEEMEDPOSITIVE>${positive ? "Yes" : "No"}</ISDEEMEDPOSITIVE>\n        <AMOUNT>${amt(amount)}</AMOUNT>${bill ? `\n        <BILLALLOCATIONS.LIST><NAME>${esc(b.number)}</NAME><BILLTYPE>New Ref</BILLTYPE><AMOUNT>${amt(amount)}</AMOUNT></BILLALLOCATIONS.LIST>` : ""}\n      </ALLLEDGERENTRIES.LIST>`;
     const rows = [
-      entry(p?.name ?? "Cash", -t.total, true),
+      entry(party, -t.total, true, true),
       entry("Sales", t.taxable, false),
       ...(t.cgst ? [entry("CGST", t.cgst, false), entry("SGST", t.sgst, false)] : []),
       ...(t.igst ? [entry("IGST", t.igst, false)] : []),
@@ -87,13 +137,62 @@ export function tallyXML(bills: Bill[], business: Business, parties: Party[]) {
       <DATE>${tdate(b.date)}</DATE>
       <VOUCHERTYPENAME>Sales</VOUCHERTYPENAME>
       <VOUCHERNUMBER>${esc(b.number)}</VOUCHERNUMBER>
-      <PARTYLEDGERNAME>${esc(p?.name ?? "Cash")}</PARTYLEDGERNAME>
+      <PARTYLEDGERNAME>${esc(party)}</PARTYLEDGERNAME>${p?.gstin ? `
+      <PARTYGSTIN>${esc(p.gstin)}</PARTYGSTIN>` : ""}
+      <PLACEOFSUPPLY>${esc(p?.state || business.state)}</PLACEOFSUPPLY>
       <NARRATION>${esc(narration)}</NARRATION>
 ${rows.join("\n")}
      </VOUCHER>
     </TALLYMESSAGE>`;
   });
-  return `<?xml version="1.0" encoding="UTF-8"?>
+}
+
+function receiptsXML(payments: Payment[], bills: Bill[], business: Business, parties: Party[], nm: Map<string, string>) {
+  const bank = business.bankName ? business.bankName : "Bank";
+  return payments.map((pay, i) => {
+    const p = parties.find((x) => x.id === pay.partyId);
+    const party = p ? nm.get(p.id)! : "Cash";
+    const into = pay.mode === "cash" ? "Cash" : bank;
+    const ref = bills.find((b) => b.id === pay.billId)?.number;
+    return `    <TALLYMESSAGE xmlns:UDF="TallyUDF">
+     <VOUCHER VCHTYPE="Receipt" ACTION="Create">
+      <DATE>${tdate(pay.date)}</DATE>
+      <VOUCHERTYPENAME>Receipt</VOUCHERTYPENAME>
+      <VOUCHERNUMBER>RCPT-${i + 1}</VOUCHERNUMBER>
+      <PARTYLEDGERNAME>${esc(party)}</PARTYLEDGERNAME>
+      <NARRATION>${esc(`${pay.mode.toUpperCase()}${ref ? ` against ${ref}` : ""}${pay.note ? `. ${pay.note}` : ""}`)}</NARRATION>
+      <ALLLEDGERENTRIES.LIST>
+        <LEDGERNAME>${esc(party)}</LEDGERNAME>
+        <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+        <AMOUNT>${amt(pay.amount)}</AMOUNT>${ref ? `
+        <BILLALLOCATIONS.LIST><NAME>${esc(ref)}</NAME><BILLTYPE>Agst Ref</BILLTYPE><AMOUNT>${amt(pay.amount)}</AMOUNT></BILLALLOCATIONS.LIST>` : ""}
+      </ALLLEDGERENTRIES.LIST>
+      <ALLLEDGERENTRIES.LIST>
+        <LEDGERNAME>${esc(into)}</LEDGERNAME>
+        <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+        <AMOUNT>${amt(-pay.amount)}</AMOUNT>
+      </ALLLEDGERENTRIES.LIST>
+     </VOUCHER>
+    </TALLYMESSAGE>`;
+  });
+}
+
+/**
+ * Tally XML for Gateway of Tally → Import → Masters / Transactions. TallyPrime reads one file with both.
+ * Draft format for the demo: import into a test company first and check the GST ledgers before real data.
+ */
+export function tallyExport(s: { bills: Bill[]; payments?: Payment[]; business: Business; parties: Party[] }, o: TallyOptions = { masters: true, sales: true }) {
+  const bills = s.bills.filter((b) => b.type === "invoice" && b.status === "final" && inRange(b.date, o));
+  const pays = (s.payments ?? []).filter((p) => inRange(p.date, o));
+  const used = new Set([...(o.sales ? bills.map((b) => b.partyId) : []), ...(o.receipts ? pays.map((p) => p.partyId) : [])]);
+  const parties = s.parties.filter((p) => used.has(p.id));
+  const nm = names(s.parties);
+  const parts = [
+    ...(o.masters ? mastersXML(s.business, parties, nm) : []),
+    ...(o.sales ? salesXML(bills, s.business, s.parties, nm) : []),
+    ...(o.receipts ? receiptsXML(pays, s.bills, s.business, s.parties, nm) : []),
+  ];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <ENVELOPE>
  <HEADER>
   <TALLYREQUEST>Import Data</TALLYREQUEST>
@@ -101,15 +200,22 @@ ${rows.join("\n")}
  <BODY>
   <IMPORTDATA>
    <REQUESTDESC>
-    <REPORTNAME>Vouchers</REPORTNAME>
+    <REPORTNAME>All Masters</REPORTNAME>
+    <STATICVARIABLES><SVCURRENTCOMPANY>${esc(s.business.name)}</SVCURRENTCOMPANY></STATICVARIABLES>
    </REQUESTDESC>
    <REQUESTDATA>
-${vouchers.join("\n")}
+${parts.join("\n")}
    </REQUESTDATA>
   </IMPORTDATA>
  </BODY>
 </ENVELOPE>
 `;
+  return { xml, counts: { ledgers: o.masters ? parties.length + 5 : 0, sales: o.sales ? bills.length : 0, receipts: o.receipts ? pays.length : 0 } };
+}
+
+/** Sales vouchers with the ledgers they need (kept for older callers). */
+export function tallyXML(bills: Bill[], business: Business, parties: Party[]) {
+  return tallyExport({ bills, business, parties }, { masters: true, sales: true }).xml;
 }
 
 /** Shrinks a photo to at most 1400px and JPEG so it fits in browser storage. */

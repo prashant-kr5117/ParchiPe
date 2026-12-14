@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { CalendarClock, Download, FileSpreadsheet, IndianRupee, Printer, Receipt, Wallet } from "lucide-react";
 import { Button, Card, PageHeader, Pill, Stat, cls } from "@/components/ui";
 import { MODES } from "@/components/Money";
-import { download, tallyXML, toCSV } from "@/lib/export";
+import { download, tallyExport, toCSV } from "@/lib/export";
 import { billTotals, lineTaxable, money, money0, round2 } from "@/lib/gst";
 import { ageing, ledgers } from "@/lib/ledger";
 import { todayISO } from "@/lib/seed";
@@ -165,7 +165,7 @@ export default function Reports() {
                 </div>
                 <div className="flex flex-wrap gap-2 mt-4 no-print">
                   <Button onClick={exportGstr1}><Download size={16} />GSTR-1 working (Excel)</Button>
-                  {tallyOk && <Button variant="secondary" onClick={() => download(`tally-sales-${month}.xml`, tallyXML(r.inv.map((x) => x.b), state.business, state.parties), "application/xml")}><Download size={16} />Tally XML</Button>}
+                  {tallyOk && <Button variant="secondary" onClick={() => download(`tally-${month}.xml`, tallyExport(state, { masters: true, sales: true, receipts: true, from: `${month}-01`, to: `${month}-31` }).xml, "application/xml")}><Download size={16} />Tally XML</Button>}
                 </div>
                 <p className="text-xs text-mute mt-3">Share this with your accountant for GSTR-1 and GSTR-3B. Check figures before filing.</p>
               </Card>
