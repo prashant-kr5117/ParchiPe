@@ -15,6 +15,7 @@ import type { Lang } from "@/lib/types";
 import { ledgers } from "@/lib/ledger";
 import { todayISO } from "@/lib/seed";
 import { can, pageAllowed } from "@/lib/roles";
+import { tx } from "@/lib/tx";
 
 type Link_ = { href: string; key: Key; icon: typeof Home; badge?: "review" | "udhaar" };
 
@@ -171,12 +172,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="hidden lg:block flex-1" />
             <button onClick={() => setSearching(true)} className="lg:hidden size-10 grid place-items-center rounded-xl hover:bg-soft" aria-label="Search"><Search size={20} /></button>
             <div className="hidden sm:block">{langToggle}</div>
-            <Link href="/app/documents?status=review" className="relative size-10 grid place-items-center rounded-xl hover:bg-soft" aria-label={`${reviewCount} parchis waiting for your check`}>
+            <Link href="/app/documents?status=review" className="relative size-10 grid place-items-center rounded-xl hover:bg-soft" aria-label={tx("{n} parchis waiting for your check", { n: reviewCount })}>
               <Bell size={20} />
               {reviewCount > 0 && <span className="absolute top-1 right-1 size-[18px] rounded-full bg-bad text-white text-[10px] font-bold grid place-items-center ring-2 ring-white">{reviewCount}</span>}
             </Link>
             <Link href="/app/bills/new" className={cls("hidden items-center gap-1.5 h-10 px-3.5 rounded-xl border border-line font-semibold text-sm hover:bg-soft", writer && "md:inline-flex")}><Plus size={16} />{t(lang, "newBill")}</Link>
-            <button onClick={async () => { await logout(); router.push("/"); }} title="Log out" className="hidden lg:grid size-10 place-items-center rounded-xl hover:bg-soft text-mute" aria-label="Log out"><LogOut size={19} /></button>
+            <button onClick={async () => { await logout(); router.push("/"); }} title={tx("Log out")} className="hidden lg:grid size-10 place-items-center rounded-xl hover:bg-soft text-mute" aria-label={tx("Log out")}><LogOut size={19} /></button>
           </div>
           {searching && (
             <div className="lg:hidden absolute inset-x-0 top-0 h-16 bg-white px-3 flex items-center gap-2 border-b border-line">

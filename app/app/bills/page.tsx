@@ -9,13 +9,13 @@ import { billTotals, money, money0 } from "@/lib/gst";
 import { ledgers } from "@/lib/ledger";
 import { todayISO } from "@/lib/seed";
 import { useStore } from "@/lib/store";
+import { tx } from "@/lib/tx";
 
 type Filter = "all" | "invoice" | "unpaid" | "estimate";
 const fmt = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
 export default function Bills() {
   const { state } = useStore();
-  const hi = state.lang === "hi";
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
 
@@ -44,28 +44,28 @@ export default function Bills() {
 
   return (
     <div>
-      <PageHeader title={hi ? "बिल" : "Bills"} sub={`${rows.length} ${hi ? "बिल" : "bills"} · ${hi ? "टैक्स बिल कुल" : "tax invoices total"} ${money0(sum)}`}
+      <PageHeader title={tx("Bills")} sub={`${rows.length} ${tx("bills")} · ${tx("tax invoices total")} ${money0(sum)}`}
         actions={<>
-          <Button variant="secondary" onClick={() => download("parchipe-bills.csv", billsCSV(rows.map((r) => r.b), state.business, state.parties), "text/csv")}><Download size={16} />Excel</Button>
-          <LinkButton href="/app/bills/new"><Plus size={16} />{hi ? "नया बिल" : "New bill"}</LinkButton>
+          <Button variant="secondary" onClick={() => download("parchipe-bills.csv", billsCSV(rows.map((r) => r.b), state.business, state.parties), "text/csv")}><Download size={16} />{tx("Excel")}</Button>
+          <LinkButton href="/app/bills/new"><Plus size={16} />{tx("New bill")}</LinkButton>
         </>} />
 
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
         <div className="relative sm:w-80">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
-          <input id="bills-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search number, customer or amount" className="field pl-9 bg-white" />
+          <input id="bills-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx("Search number, customer or amount")} className="field pl-9 bg-white" />
         </div>
         <Chips<Filter> value={filter} onChange={setFilter} options={[
-          { v: "all", label: hi ? "सभी" : "All" },
-          { v: "invoice", label: hi ? "टैक्स बिल" : "Tax invoices" },
-          { v: "unpaid", label: `${hi ? "बाकी" : "Unpaid"} ${dueByBill.size}` },
-          { v: "estimate", label: hi ? "एस्टिमेट" : "Estimates" },
+          { v: "all", label: tx("All") },
+          { v: "invoice", label: tx("Tax invoices") },
+          { v: "unpaid", label: `${tx("Unpaid")} ${dueByBill.size}` },
+          { v: "estimate", label: tx("Estimates") },
         ]} />
       </div>
 
       {groups.length ? groups.map(([date, list]) => (
         <div key={date} className="mt-5">
-          <p className="text-[13px] font-bold text-mute mb-2 px-1">{date === todayISO() ? (hi ? "आज" : "Today") : fmt(date)}</p>
+          <p className="text-[13px] font-bold text-mute mb-2 px-1">{date === todayISO() ? (tx("Today")) : fmt(date)}</p>
           <Card>
             <ul className="divide-y divide-line">
               {list.map(({ b, party, t }) => {
@@ -76,14 +76,14 @@ export default function Bills() {
                       <Avatar name={party?.name ?? "?"} tone={b.type === "invoice" ? "teal" : "violet"} />
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold truncate">{party?.name}</p>
-                        <p className="text-[13px] text-mute truncate">{b.number} · {b.type === "invoice" ? "Tax invoice" : "Estimate"} · {b.lines.length} items</p>
+                        <p className="text-[13px] text-mute truncate">{b.number} · {tx(b.type === "invoice" ? "Tax invoice" : "Estimate")} · {tx(b.lines.length === 1 ? "{n} item" : "{n} items", { n: b.lines.length })}</p>
                       </div>
                       <div className="text-right">
                         <p className="font-bold tnum whitespace-nowrap">{money(t.total)}</p>
                         <div className="mt-0.5">
-                          {b.status === "cancelled" ? <Pill tone="gray">Cancelled</Pill>
+                          {b.status === "cancelled" ? <Pill tone="gray">{tx("Cancelled")}</Pill>
                             : b.type === "estimate" ? <Pill tone={b.convertedTo ? "ok" : b.estStatus === "lost" ? "bad" : "violet"}>{b.convertedTo ? "Won" : b.estStatus === "lost" ? "Lost" : b.estStatus === "sent" ? "Sent" : b.estStatus === "accepted" ? "Accepted" : "Draft"}</Pill>
-                            : d ? <Pill tone={d.overdue ? "bad" : "warn"}>{money0(d.due)} due</Pill> : <Pill tone="ok">Paid</Pill>}
+                            : d ? <Pill tone={d.overdue ? "bad" : "warn"}>{money0(d.due)} due</Pill> : <Pill tone="ok">{tx("Paid")}</Pill>}
                         </div>
                       </div>
                     </Link>
@@ -93,7 +93,7 @@ export default function Bills() {
             </ul>
           </Card>
         </div>
-      )) : <Card className="mt-4"><Empty icon={<Receipt />} title="No bills match" sub="Try another search or filter." /></Card>}
+      )) : <Card className="mt-4"><Empty icon={<Receipt />} title={tx("No bills match")} sub={tx("Try another search or filter.")} /></Card>}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { ocrRead } from "@/lib/ocr";
 import { usePlan } from "@/lib/zoho-client";
 import { useStore, type ReadResult } from "@/lib/store";
 import type { BillType, SampleId } from "@/lib/types";
+import { tx } from "@/lib/tx";
 
 const STAGES = ["Cleaning the photo", "Reading the writing (Hindi + English)", "Matching lines to your items", "Checking quantities and rates"];
 const MAX_PAGES = 6;
@@ -22,7 +23,6 @@ function Capture() {
   const router = useRouter();
   const params = useSearchParams();
   const { state, addDoc, finishReading, finishReadingWith } = useStore();
-  const hi = state.lang === "hi";
   const scan = useRef<Promise<ReadResult | null> | null>(null);
   const finishAi = useRef(finishReadingWith);
   finishAi.current = finishReadingWith;
@@ -142,8 +142,8 @@ function Capture() {
   if (busy) {
     return (
       <div className="max-w-4xl mx-auto">
-        <h1 className="text-[24px] sm:text-[30px] font-bold tracking-tight">{hi ? "पर्ची पढ़ रहे हैं" : "Reading your parchi"}</h1>
-        <p className="text-mute mt-1 mb-5">{busy.pages > 1 ? `${busy.pages} pages. ` : ""}{hi ? "कुछ सेकंड लगेंगे।" : "This takes a few seconds."}</p>
+        <h1 className="text-[24px] sm:text-[30px] font-bold tracking-tight">{tx("Reading your parchi")}</h1>
+        <p className="text-mute mt-1 mb-5">{busy.pages > 1 ? `${busy.pages} pages. ` : ""}{tx("This takes a few seconds.")}</p>
         <Card className="p-5 sm:p-6 grid md:grid-cols-2 gap-6 sm:gap-8 items-center">
           <div className="relative overflow-hidden rounded-2xl bg-soft" style={{ ["--h" as string]: "300px" }}>
             {busy.image ? <img src={busy.image} alt="Your parchi" className="w-full max-h-[420px] object-contain" /> : <Parchi sample={busy.sample} className="w-full h-auto" />}
@@ -159,7 +159,7 @@ function Capture() {
               </li>
             ))}
             {note && <li className="text-sm text-teal-dark font-medium pt-2 flex items-center gap-2"><LoaderCircle size={14} className="animate-spin" />{note}</li>}
-            {!busy.image && <li className="text-xs text-mute pt-2">Sample parchi: lines come from the sample. Matching against your item list is real.</li>}
+            {!busy.image && <li className="text-xs text-mute pt-2">{tx("Sample parchi: lines come from the sample. Matching against your item list is real.")}</li>}
           </ol>
         </Card>
       </div>
@@ -170,23 +170,23 @@ function Capture() {
 
   return (
     <div className="max-w-5xl mx-auto">
-      <h1 className="text-[24px] sm:text-[30px] font-bold tracking-tight">{hi ? "पर्ची स्कैन करें" : "Scan a parchi"}</h1>
-      <p className="text-mute mt-1 mb-5">{hi ? "फ़ोटो लें या अपलोड करें। हाथ से लिखी या छपी।" : "Handwritten or printed, Hindi or English."}{limit !== null ? ` ${used} of ${limit} parchis used this month.` : ""}</p>
+      <h1 className="text-[24px] sm:text-[30px] font-bold tracking-tight">{tx("Scan a parchi")}</h1>
+      <p className="text-mute mt-1 mb-5">{tx("Handwritten or printed, Hindi or English.")}{limit !== null ? ` ${used} of ${limit} parchis used this month.` : ""}</p>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-5 sm:gap-6">
         <div className="space-y-4">
           <Card className="p-4 sm:p-5">
             <div className="grid sm:grid-cols-2 gap-4">
-              <Field label={hi ? "क्या बनाना है?" : "What do you want to make?"}>
+              <Field label={tx("What do you want to make?")}>
                 <div className="grid grid-cols-2 gap-2">
-                  {([["estimate", hi ? "एस्टिमेट" : "Estimate", FileText], ["invoice", hi ? "पक्का बिल" : "Tax invoice", Receipt]] as const).map(([v, label, Icon]) => (
+                  {([["estimate", tx("Estimate"), FileText], ["invoice", tx("Tax invoice"), Receipt]] as const).map(([v, label, Icon]) => (
                     <button key={v} type="button" onClick={() => setIntent(v)} className={cls("h-12 rounded-xl border-2 font-semibold flex items-center justify-center gap-2", intent === v ? "border-teal bg-teal-50 text-teal-dark" : "border-line hover:bg-soft")}><Icon size={17} />{label}</button>
                   ))}
                 </div>
               </Field>
-              <Field label={hi ? "ग्राहक (वैकल्पिक)" : "Customer (optional)"} hint={hi ? "खाली छोड़ें तो पर्ची से पढ़ लेंगे" : "Leave empty and we read it from the parchi"}>
+              <Field label={tx("Customer (optional)")} hint={tx("Leave empty and we read it from the parchi")}>
                 <select id="cap-party" className="field h-12" value={partyId} onChange={(e) => setPartyId(e.target.value)}>
-                  <option value="">Read from parchi</option>
+                  <option value="">{tx("Read from parchi")}</option>
                   {customers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </Field>
@@ -202,18 +202,18 @@ function Capture() {
                 className={cls("rounded-2xl border-2 border-dashed p-8 sm:p-12 text-center transition-colors", drag ? "border-teal bg-teal-50" : "border-line bg-soft")}
               >
                 <span className="mx-auto size-16 rounded-2xl bg-teal text-white grid place-items-center"><Camera size={30} /></span>
-                <p className="mt-4 text-xl font-bold">{hi ? "फ़ोटो लो, बिल पाओ" : "Photo lo, bill pao"}</p>
-                <p className="text-mute mt-1 text-[15px]">{hi ? "कई पन्ने? एक-एक करके जोड़ें।" : "Many pages? Add them one by one, up to 6."}</p>
+                <p className="mt-4 text-xl font-bold">{tx("Photo lo, bill pao")}</p>
+                <p className="text-mute mt-1 text-[15px]">{tx("Many pages? Add them one by one, up to 6.")}</p>
                 <div className="mt-6 flex flex-col sm:flex-row justify-center gap-3">
-                  <button onClick={() => camRef.current?.click()} className="inline-flex items-center justify-center gap-2 px-6 h-13 rounded-xl bg-teal text-white font-semibold hover:bg-teal-dark text-[16px]"><Camera size={20} />{hi ? "फ़ोटो लें" : "Take photo"}</button>
-                  <button onClick={() => fileRef.current?.click()} className="inline-flex items-center justify-center gap-2 px-6 h-13 rounded-xl border border-line bg-white font-semibold hover:bg-soft"><Upload size={18} />{hi ? "गैलरी से" : "From gallery"}</button>
+                  <button onClick={() => camRef.current?.click()} className="inline-flex items-center justify-center gap-2 px-6 h-13 rounded-xl bg-teal text-white font-semibold hover:bg-teal-dark text-[16px]"><Camera size={20} />{tx("Take photo")}</button>
+                  <button onClick={() => fileRef.current?.click()} className="inline-flex items-center justify-center gap-2 px-6 h-13 rounded-xl border border-line bg-white font-semibold hover:bg-soft"><Upload size={18} />{tx("From gallery")}</button>
                 </div>
               </div>
             ) : (
               <div>
                 <div className="flex items-center justify-between">
                   <p className="font-bold">{pages.length} {pages.length === 1 ? "page" : "pages"} ready</p>
-                  <button onClick={() => setPages([])} className="text-sm font-semibold text-mute hover:text-bad">Clear</button>
+                  <button onClick={() => setPages([])} className="text-sm font-semibold text-mute hover:text-bad">{tx("Clear")}</button>
                 </div>
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 mt-3">
                   {pages.map((p, i) => (
@@ -225,12 +225,12 @@ function Capture() {
                   ))}
                   {pages.length < MAX_PAGES && (
                     <button onClick={() => camRef.current?.click()} className="aspect-[3/4] rounded-xl border-2 border-dashed border-line grid place-items-center text-mute hover:bg-soft hover:text-ink">
-                      <span className="flex flex-col items-center gap-1 text-sm font-semibold"><Plus size={22} />Add page</span>
+                      <span className="flex flex-col items-center gap-1 text-sm font-semibold"><Plus size={22} />{tx("Add page")}</span>
                     </button>
                   )}
                 </div>
                 <div className="flex gap-2 mt-4">
-                  <button onClick={() => fileRef.current?.click()} className="h-12 px-4 rounded-xl border border-line font-semibold hover:bg-soft inline-flex items-center gap-2"><ImagePlus size={18} />Gallery</button>
+                  <button onClick={() => fileRef.current?.click()} className="h-12 px-4 rounded-xl border border-line font-semibold hover:bg-soft inline-flex items-center gap-2"><ImagePlus size={18} />{tx("Gallery")}</button>
                   <button onClick={readPages} className="flex-1 h-12 rounded-xl bg-teal text-white font-semibold hover:bg-teal-dark inline-flex items-center justify-center gap-2"><ScanLine size={19} />Read {pages.length > 1 ? `${pages.length} pages` : "parchi"}</button>
                 </div>
               </div>
@@ -239,25 +239,25 @@ function Capture() {
             <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => addFiles(e.target.files)} />
             {err && <p className="text-bad text-sm mt-4" role="alert">{err}</p>}
             <ul className="mt-5 grid sm:grid-cols-3 gap-3 text-sm text-mute">
-              <li className="flex gap-2"><Check size={16} className="text-teal shrink-0 mt-0.5" />Whole parchi in the frame</li>
-              <li className="flex gap-2"><Check size={16} className="text-teal shrink-0 mt-0.5" />Good light, no shadow</li>
-              <li className="flex gap-2"><Check size={16} className="text-teal shrink-0 mt-0.5" />{server?.configured && aiOk ? "AI reader is on: best for handwriting" : "Reads on your phone for free"}</li>
+              <li className="flex gap-2"><Check size={16} className="text-teal shrink-0 mt-0.5" />{tx("Whole parchi in the frame")}</li>
+              <li className="flex gap-2"><Check size={16} className="text-teal shrink-0 mt-0.5" />{tx("Good light, no shadow")}</li>
+              <li className="flex gap-2"><Check size={16} className="text-teal shrink-0 mt-0.5" />{tx(server?.configured && aiOk ? "AI reader is on: best for handwriting" : "Reads on your phone for free")}</li>
             </ul>
           </Card>
         </div>
 
         <Card className="p-5 sm:p-6 h-fit">
-          <p className="font-bold">{hi ? "पर्ची नहीं है?" : "No parchi at hand?"}</p>
-          <p className="text-sm text-mute mt-1">Try a sample parchi to see how reading and matching work.</p>
+          <p className="font-bold">{tx("No parchi at hand?")}</p>
+          <p className="text-sm text-mute mt-1">{tx("Try a sample parchi to see how reading and matching work.")}</p>
           <div className="grid grid-cols-2 gap-3 mt-4">
             {(["kirana", "fmcg"] as SampleId[]).map((s) => (
               <button key={s} onClick={() => setSample(s)} className={cls("rounded-xl border-2 p-2 text-left", sample === s ? "border-teal bg-teal-50" : "border-line hover:bg-soft")}>
                 <Parchi sample={s} className="w-full h-auto" />
-                <p className="text-sm font-semibold mt-2 px-1">{s === "kirana" ? "Hindi parchi" : "English parchi"}</p>
+                <p className="text-sm font-semibold mt-2 px-1">{tx(s === "kirana" ? "Hindi parchi" : "English parchi")}</p>
               </button>
             ))}
           </div>
-          <button onClick={readSample} className="mt-4 w-full inline-flex items-center justify-center gap-2 h-12 rounded-xl bg-navy text-white font-semibold hover:bg-navy-2"><FileText size={18} />Read this sample</button>
+          <button onClick={readSample} className="mt-4 w-full inline-flex items-center justify-center gap-2 h-12 rounded-xl bg-navy text-white font-semibold hover:bg-navy-2"><FileText size={18} />{tx("Read this sample")}</button>
         </Card>
       </div>
     </div>

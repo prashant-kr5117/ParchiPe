@@ -11,6 +11,7 @@ import { ageing, ledgers } from "@/lib/ledger";
 import { todayISO } from "@/lib/seed";
 import { useStore } from "@/lib/store";
 import { usePlan } from "@/lib/zoho-client";
+import { tx } from "@/lib/tx";
 
 type Tab = "gst" | "register" | "collections" | "udhaar";
 
@@ -105,25 +106,25 @@ export default function Reports() {
 
   return (
     <div>
-      <PageHeader title="Reports" sub="From your tax invoices and payments. Estimates and cancelled bills are not counted."
+      <PageHeader title={tx("Reports")} sub={tx("From your tax invoices and payments. Estimates and cancelled bills are not counted.")}
         actions={<>
-          <select id="rep-month" className="field w-auto bg-white" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month">
+          <select id="rep-month" className="field w-auto bg-white" value={month} onChange={(e) => setMonth(e.target.value)} aria-label={tx("Month")}>
             {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
           </select>
-          <Button variant="secondary" onClick={() => window.print()} className="no-print"><Printer size={16} />PDF</Button>
+          <Button variant="secondary" onClick={() => window.print()} className="no-print"><Printer size={16} />{tx("PDF")}</Button>
         </>} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <Stat label={`Sales, ${label}`} value={money0(r.total)} sub={`${r.inv.length} tax invoices${r.cancelled ? ` · ${r.cancelled} cancelled` : ""}`} tone="teal" icon={<IndianRupee size={16} />} />
-        <Stat label="GST to pay" value={money0(r.cgst + r.sgst + r.igst)} sub={`CGST ${money0(r.cgst)} · SGST ${money0(r.sgst)} · IGST ${money0(r.igst)}`} tone="violet" icon={<Receipt size={16} />} />
-        <Stat label="Collected" value={money0(r.pays.reduce((a, p) => a + p.amount, 0))} sub={`${r.pays.length} payments`} tone="ok" icon={<Wallet size={16} />} />
-        <Stat label="Udhaar now" value={money0(age.total)} sub={`${owing.length} customers`} tone="bad" icon={<CalendarClock size={16} />} />
+        <Stat label={tx("Sales, {month}", { month: label })} value={money0(r.total)} sub={`${tx("{n} tax invoices", { n: r.inv.length })}${r.cancelled ? ` · ${tx("{n} cancelled", { n: r.cancelled })}` : ""}`} tone="teal" icon={<IndianRupee size={16} />} />
+        <Stat label={tx("GST to pay")} value={money0(r.cgst + r.sgst + r.igst)} sub={`CGST ${money0(r.cgst)} · SGST ${money0(r.sgst)} · IGST ${money0(r.igst)}`} tone="violet" icon={<Receipt size={16} />} />
+        <Stat label={tx("Collected")} value={money0(r.pays.reduce((a, p) => a + p.amount, 0))} sub={tx("{n} payments", { n: r.pays.length })} tone="ok" icon={<Wallet size={16} />} />
+        <Stat label={tx("Udhaar now")} value={money0(age.total)} sub={tx("{n} customers", { n: owing.length })} tone="bad" icon={<CalendarClock size={16} />} />
       </div>
 
       <div className="no-print mt-5 flex gap-2 overflow-x-auto no-scrollbar">
         {tabs.map((t) => (
           <button key={t.v} onClick={() => setTab(t.v)} className={cls("inline-flex items-center gap-2 h-10 px-4 rounded-xl font-semibold text-sm whitespace-nowrap border", tab === t.v ? "bg-navy text-white border-navy" : "bg-white border-line hover:bg-soft")}>
-            <t.icon size={16} />{t.label}
+            <t.icon size={16} />{tx(t.label)}
           </button>
         ))}
       </div>
@@ -139,8 +140,8 @@ export default function Reports() {
                 return (
                   <div key={name} className="rounded-2xl bg-white border border-line shadow-card p-4 flex items-center gap-3">
                     <span className={cls("size-10 rounded-xl grid place-items-center", left < 0 ? "bg-soft text-mute" : left <= 5 ? "bg-bad-50 text-bad" : "bg-teal-50 text-teal-dark")}><CalendarClock size={18} /></span>
-                    <div className="flex-1"><p className="font-semibold">{name}</p><p className="text-sm text-mute">Due {dmy(d)}</p></div>
-                    <Pill tone={left < 0 ? "gray" : left <= 5 ? "bad" : "teal"}>{left < 0 ? "Past" : left === 0 ? "Today" : `${left} days left`}</Pill>
+                    <div className="flex-1"><p className="font-semibold">{tx(name)}</p><p className="text-sm text-mute">{tx("Due")} {dmy(d)}</p></div>
+                    <Pill tone={left < 0 ? "gray" : left <= 5 ? "bad" : "teal"}>{left < 0 ? tx("Past") : left === 0 ? tx("Today") : tx("{n} days left", { n: left })}</Pill>
                   </div>
                 );
               })}
@@ -148,31 +149,31 @@ export default function Reports() {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <Card className="p-5">
-                <p className="font-bold">Tax by GST rate</p>
+                <p className="font-bold">{tx("Tax by GST rate")}</p>
                 <table className="w-full text-sm tnum mt-3">
-                  <thead className="text-mute text-xs"><tr><th className="text-left py-2 font-semibold">Rate</th><th className="text-right py-2 font-semibold">Taxable</th><th className="text-right py-2 font-semibold">Tax</th></tr></thead>
+                  <thead className="text-mute text-xs"><tr><th className="text-left py-2 font-semibold">{tx("Rate")}</th><th className="text-right py-2 font-semibold">{tx("Taxable")}</th><th className="text-right py-2 font-semibold">{tx("Tax")}</th></tr></thead>
                   <tbody>
                     {r.rates.map(([rate, v]) => <tr key={rate} className="border-t border-line"><td className="py-2">{rate}%</td><td className="py-2 text-right">{money(v.taxable)}</td><td className="py-2 text-right">{money(v.tax)}</td></tr>)}
-                    <tr className="border-t-2 border-navy font-bold"><td className="py-2">Total</td><td className="py-2 text-right">{money(r.taxable)}</td><td className="py-2 text-right">{money(r.cgst + r.sgst + r.igst)}</td></tr>
+                    <tr className="border-t-2 border-navy font-bold"><td className="py-2">{tx("Total")}</td><td className="py-2 text-right">{money(r.taxable)}</td><td className="py-2 text-right">{money(r.cgst + r.sgst + r.igst)}</td></tr>
                   </tbody>
                 </table>
               </Card>
               <Card className="p-5">
-                <p className="font-bold">B2B and B2C</p>
+                <p className="font-bold">{tx("B2B and B2C")}</p>
                 <div className="grid grid-cols-2 gap-3 mt-3">
-                  <div className="rounded-xl bg-soft p-4"><p className="text-sm text-mute">B2B (buyer has GSTIN)</p><p className="text-xl font-bold tnum">{money0(r.b2bTaxable)}</p><p className="text-xs text-mute">{r.b2b.length} invoices</p></div>
-                  <div className="rounded-xl bg-soft p-4"><p className="text-sm text-mute">B2C (no GSTIN)</p><p className="text-xl font-bold tnum">{money0(r.b2cTaxable)}</p><p className="text-xs text-mute">{r.b2c.length} invoices</p></div>
+                  <div className="rounded-xl bg-soft p-4"><p className="text-sm text-mute">{tx("B2B (buyer has GSTIN)")}</p><p className="text-xl font-bold tnum">{money0(r.b2bTaxable)}</p><p className="text-xs text-mute">{tx("{n} invoices", { n: r.b2b.length })}</p></div>
+                  <div className="rounded-xl bg-soft p-4"><p className="text-sm text-mute">{tx("B2C (no GSTIN)")}</p><p className="text-xl font-bold tnum">{money0(r.b2cTaxable)}</p><p className="text-xs text-mute">{tx("{n} invoices", { n: r.b2c.length })}</p></div>
                 </div>
                 <div className="flex flex-wrap gap-2 mt-4 no-print">
-                  <Button onClick={exportGstr1}><Download size={16} />GSTR-1 working (Excel)</Button>
-                  {tallyOk && <Button variant="secondary" onClick={() => download(`tally-${month}.xml`, tallyExport(state, { masters: true, sales: true, receipts: true, from: `${month}-01`, to: `${month}-31` }).xml, "application/xml")}><Download size={16} />Tally XML</Button>}
+                  <Button onClick={exportGstr1}><Download size={16} />{tx("GSTR-1 working (Excel)")}</Button>
+                  {tallyOk && <Button variant="secondary" onClick={() => download(`tally-${month}.xml`, tallyExport(state, { masters: true, sales: true, receipts: true, from: `${month}-01`, to: `${month}-31` }).xml, "application/xml")}><Download size={16} />{tx("Tally XML")}</Button>}
                 </div>
-                <p className="text-xs text-mute mt-3">Share this with your accountant for GSTR-1 and GSTR-3B. Check figures before filing.</p>
+                <p className="text-xs text-mute mt-3">{tx("Share this with your accountant for GSTR-1 and GSTR-3B. Check figures before filing.")}</p>
               </Card>
             </div>
 
             <Card className="overflow-hidden">
-              <p className="font-bold p-5 pb-3">HSN summary</p>
+              <p className="font-bold p-5 pb-3">{tx("HSN summary")}</p>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm tnum min-w-[560px]">
                   <thead className="text-mute text-xs bg-soft"><tr>{["HSN", "Unit", "Qty", "Rate", "Taxable", "Tax"].map((h, i) => <th key={h} className={`p-3 font-semibold ${i > 1 ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
@@ -186,11 +187,11 @@ export default function Reports() {
         {tab === "register" && (
           <Card className="overflow-hidden">
             <div className="p-5 pb-3 flex items-center justify-between gap-3">
-              <p className="font-bold">Sales register · {r.inv.length} invoices</p>
+              <p className="font-bold">{tx("Sales register")} · {tx("{n} invoices", { n: r.inv.length })}</p>
               <Button variant="secondary" className="no-print" onClick={() => download(`sales-register-${month}.csv`, toCSV([
                 ["Date", "Invoice", "Customer", "GSTIN", "Taxable", "CGST", "SGST", "IGST", "Round off", "Total"],
                 ...r.inv.map(({ b, t, party }) => [dmy(b.date), b.number, party?.name, party?.gstin, t.taxable, t.cgst, t.sgst, t.igst, t.roundOff, t.total]),
-              ]), "text/csv")}><Download size={16} />Excel</Button>
+              ]), "text/csv")}><Download size={16} />{tx("Excel")}</Button>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm tnum min-w-[760px]">
@@ -205,7 +206,7 @@ export default function Reports() {
                       <td className="p-3 text-right">{money(t.igst)}</td><td className="p-3 text-right font-semibold">{money(t.total)}</td>
                     </tr>
                   ))}
-                  <tr className="border-t-2 border-navy font-bold"><td className="p-3" colSpan={3}>Total</td><td className="p-3 text-right">{money(r.taxable)}</td><td className="p-3 text-right">{money(r.cgst)}</td><td className="p-3 text-right">{money(r.sgst)}</td><td className="p-3 text-right">{money(r.igst)}</td><td className="p-3 text-right">{money(r.total)}</td></tr>
+                  <tr className="border-t-2 border-navy font-bold"><td className="p-3" colSpan={3}>{tx("Total")}</td><td className="p-3 text-right">{money(r.taxable)}</td><td className="p-3 text-right">{money(r.cgst)}</td><td className="p-3 text-right">{money(r.sgst)}</td><td className="p-3 text-right">{money(r.igst)}</td><td className="p-3 text-right">{money(r.total)}</td></tr>
                 </tbody>
               </table>
             </div>
@@ -216,7 +217,7 @@ export default function Reports() {
           <div className="space-y-4">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {r.byMode.map((m) => (
-                <Card key={m.v} className="p-4"><div className="flex items-center gap-2 text-mute text-sm font-semibold"><m.icon size={16} />{m.label}</div><p className="text-xl font-bold tnum mt-1">{money0(m.total)}</p><p className="text-xs text-mute">{m.n} payments</p></Card>
+                <Card key={m.v} className="p-4"><div className="flex items-center gap-2 text-mute text-sm font-semibold"><m.icon size={16} />{tx(m.label)}</div><p className="text-xl font-bold tnum mt-1">{money0(m.total)}</p><p className="text-xs text-mute">{m.n} payments</p></Card>
               ))}
             </div>
             <Card className="overflow-hidden">
@@ -225,15 +226,15 @@ export default function Reports() {
                 <Button variant="secondary" className="no-print" onClick={() => download(`collections-${month}.csv`, toCSV([
                   ["Date", "Customer", "Mode", "Against bill", "Note", "Amount"],
                   ...r.pays.map((p) => [dmy(p.date), state.parties.find((x) => x.id === p.partyId)?.name, p.mode, state.bills.find((b) => b.id === p.billId)?.number, p.note, p.amount]),
-                ]), "text/csv")}><Download size={16} />Excel</Button>
+                ]), "text/csv")}><Download size={16} />{tx("Excel")}</Button>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm tnum min-w-[560px]">
-                  <thead className="text-mute text-xs bg-soft"><tr>{["Date", "Customer", "Mode", "Bill", "Amount"].map((h, i) => <th key={h} className={`p-3 font-semibold ${i === 4 ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
+                  <thead className="text-mute text-xs bg-soft"><tr>{["Date", "Customer", "Mode", "Bill", "Amount"].map((h, i) => <th key={h} className={`p-3 font-semibold ${i === 4 ? "text-right" : "text-left"}`}>{tx(h)}</th>)}</tr></thead>
                   <tbody>{r.pays.map((p) => (
                     <tr key={p.id} className="border-t border-line">
                       <td className="p-3 whitespace-nowrap">{dmy(p.date)}</td><td className="p-3">{state.parties.find((x) => x.id === p.partyId)?.name}</td>
-                      <td className="p-3">{MODES.find((m) => m.v === p.mode)?.label}</td><td className="p-3">{state.bills.find((b) => b.id === p.billId)?.number ?? "—"}</td>
+                      <td className="p-3">{tx(MODES.find((m) => m.v === p.mode)?.label ?? "")}</td><td className="p-3">{state.bills.find((b) => b.id === p.billId)?.number ?? "—"}</td>
                       <td className="p-3 text-right font-semibold text-ok">{money(p.amount)}</td>
                     </tr>
                   ))}</tbody>
@@ -250,11 +251,11 @@ export default function Reports() {
               <Button variant="secondary" className="no-print" onClick={() => download(`udhaar-ageing-${today}.csv`, toCSV([
                 ["Customer", "Phone", "0-30 days", "31-60 days", "60+ days", "Total", "Overdue"],
                 ...owing.map((l) => { const a = ageing([l]); return [l.party.name, l.party.phone, round2(a.b0_30), round2(a.b31_60), round2(a.b60), round2(l.balance), round2(l.overdue)]; }),
-              ]), "text/csv")}><Download size={16} />Excel</Button>
+              ]), "text/csv")}><Download size={16} />{tx("Excel")}</Button>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm tnum min-w-[620px]">
-                <thead className="text-mute text-xs bg-soft"><tr>{["Customer", "0–30 days", "31–60 days", "60+ days", "Total"].map((h, i) => <th key={h} className={`p-3 font-semibold ${i ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
+                <thead className="text-mute text-xs bg-soft"><tr>{["Customer", "0–30 days", "31–60 days", "60+ days", "Total"].map((h, i) => <th key={h} className={`p-3 font-semibold ${i ? "text-right" : "text-left"}`}>{tx(h)}</th>)}</tr></thead>
                 <tbody>
                   {owing.map((l) => { const a = ageing([l]); return (
                     <tr key={l.party.id} className="border-t border-line">
@@ -263,7 +264,7 @@ export default function Reports() {
                       <td className="p-3 text-right text-bad">{a.b60 ? money0(a.b60) : ""}</td><td className="p-3 text-right font-bold">{money0(l.balance)}</td>
                     </tr>
                   ); })}
-                  <tr className="border-t-2 border-navy font-bold"><td className="p-3">Total</td><td className="p-3 text-right">{money0(age.b0_30)}</td><td className="p-3 text-right">{money0(age.b31_60)}</td><td className="p-3 text-right">{money0(age.b60)}</td><td className="p-3 text-right">{money0(age.total)}</td></tr>
+                  <tr className="border-t-2 border-navy font-bold"><td className="p-3">{tx("Total")}</td><td className="p-3 text-right">{money0(age.b0_30)}</td><td className="p-3 text-right">{money0(age.b31_60)}</td><td className="p-3 text-right">{money0(age.b60)}</td><td className="p-3 text-right">{money0(age.total)}</td></tr>
                 </tbody>
               </table>
             </div>

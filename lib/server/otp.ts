@@ -1,4 +1,4 @@
-import { db } from "./db";
+import { db, dbOn } from "./db";
 
 /**
  * Login codes by SMS through MSG91 (docs.msg91.com/otp).
@@ -10,7 +10,12 @@ const BASE = "https://control.msg91.com/api/v5/otp";
 export const DEMO_OTP = "123456";
 
 export const smsOn = () => !!(process.env.MSG91_AUTH_KEY && process.env.MSG91_OTP_TEMPLATE_ID);
-export const demoAllowed = () => !smsOn() && process.env.ALLOW_DEMO_OTP !== "0";
+/** With a database but no SMS (the live site before MSG91 is set up), logins use a 6-digit PIN instead. */
+export const pinMode = () => !smsOn() && dbOn();
+/** The shared demo code: only without a database (local demo), never on the live site. */
+export const demoAllowed = () => !smsOn() && !dbOn() && process.env.ALLOW_DEMO_OTP !== "0";
+export type LoginMode = "sms" | "pin" | "demo" | "off";
+export const loginMode = (): LoginMode => (smsOn() ? "sms" : pinMode() ? "pin" : demoAllowed() ? "demo" : "off");
 
 type R = { ok: true } | { ok: false; error: string; status: number };
 
@@ -38,7 +43,7 @@ async function limited(phone: string, ip: string | null): Promise<string | null>
 export async function sendOtp(phone: string, ip: string | null, resend = false): Promise<R> {
   const no = await limited(phone, ip);
   if (no) return { ok: false, error: no, status: 429 };
-  if (!smsOn()) return demoAllowed() ? { ok: true } : { ok: false, error: "Login by SMS is not set up yet.", status: 503 };
+  if (!smsOn()) return pinMode() || demoAllowed() ? { ok: true } : { ok: false, error: "Login by SMS is not set up yet.", status: 503 };
   try {
     const j = resend
       ? await call(`${BASE}/retry?retrytype=text&mobile=91${phone}&authkey=${encodeURIComponent(process.env.MSG91_AUTH_KEY!)}`, { method: "GET" })
@@ -51,6 +56,14 @@ export async function sendOtp(phone: string, ip: string | null, resend = false):
   } catch {
     return { ok: false, error: "SMS service did not answer. Please try again.", status: 502 };
   }
+}
+
+/** Wrong codes or PINs: 5 per number per 10 minutes, then the number must wait. */
+export async function tooManyWrong(phone: string) {
+  const sql = await db();
+  if (!sql) return false;
+  const bad = ((await sql`select count(*)::int as n from login_events where phone = ${phone} and ok = false and at > now() - interval '10 minutes'`) as { n: number }[])[0].n;
+  return bad >= 5;
 }
 
 /** Wrong codes are limited to 5 per number per 10 minutes, then the number must wait. */

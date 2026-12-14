@@ -1,0 +1,583 @@
+1|Check the lines and make the bill
+2|past due
+3|days old
+4|disputes the amount
+5|Follow up with the customer
+6|en-IN
+7|Photo of the parchi, pakka bill in a minute
+8|Handwritten or printed, Hindi or English. We read it and match your items.
+9|Scan parchi
+10|New bill
+11|Sales today
+12|Collected today
+13|Cash, UPI and bank
+14|Udhaar to collect
+15|overdue
+16|customers
+17|Open estimates
+18|not yet pakka
+19|First steps for your shop
+20|Scan your first parchi
+21|Take a photo, we read it
+22|Check your item rates
+23|Rates, GST and stock
+24|Add your regular customers
+25|For udhaar and reminders
+26|Add UPI ID and logo
+27|Bills get a pay QR
+28|Needs your attention
+29|All clear. Nothing waiting.
+30|Sales, last 14 days
+31|This week
+32|Today
+33|days
+34|Udhaar by age
+35|Recent bills
+36|All bills
+37|Tax invoice
+38|Estimate
+39|Customers
+40|Items
+41|Reports
+42|Reading your parchi
+43|This takes a few seconds.
+44|Scan a parchi
+45|Handwritten or printed, Hindi or English.
+46|What do you want to make?
+47|Customer (optional)
+48|Leave empty and we read it from the parchi
+49|Photo lo, bill pao
+50|Many pages? Add them one by one, up to 6.
+51|Take photo
+52|From gallery
+53|No parchi at hand?
+54|Sample parchi: lines come from the sample. Matching against your item list is real.
+55|Read from parchi
+56|Clear
+57|Add page
+58|Gallery
+59|Whole parchi in the frame
+60|Good light, no shadow
+61|Try a sample parchi to see how reading and matching work.
+62|Read this sample
+63|All documents
+64|Finish reading
+65|Documents
+66|/ Review
+67|Approve all exact
+68|Open bill
+69|Original
+70|We could not read this photo, so the lines below come from a sample parchi. Try a sharper, well-lit photo.
+71|Read by AI from this photo. Check the highlighted lines.
+72|Choose customer…
+73|Tax
+74|Choose a customer to set the tax.
+75|Choose who the bill is for.
+76|Create estimate
+77|Create tax invoice
+78|Not mapped
+79|+ Add as a new item…
+80|New item
+81|Written on parchi:
+82|Save item and use it
+83|Document not found
+84|It may have been deleted.
+85|Still reading this parchi
+86|Reading was interrupted. Run it again to continue.
+87|Bill to
+88|Your item
+89|Qty
+90|Unit
+91|Rate ₹
+92|Add a new item
+93|Item name (English)
+94|Hindi name
+95|SKU
+96|HSN
+97|Rate ₹ (before GST)
+98|GST %
+99|Bills
+100|bills
+101|tax invoices total
+102|All
+103|Tax invoices
+104|Unpaid
+105|Estimates
+106|Excel
+107|Cancelled
+108|Paid
+109|Search number, customer or amount
+110|No bills match
+111|Try another search or filter.
+112|Unpaid · on udhaar
+113|From scanned parchi
+114|Payment
+115|Record payment
+116|Due
+117|Where is this estimate?
+118|Send or print
+119|Print / PDF
+120|Copy text
+121|Paper
+122|Mark as sent
+123|Cancel bill
+124|Preview
+125|Bill not found
+126|Why was it lost?
+127|Item
+128|GST
+129|Amount
+130|+ Add an item…
+131|Add items from your list to start.
+132|Type a bill by hand. To bill from a photo, use Scan parchi.
+133|Bill type
+134|Customer
+135|Date
+136|Quantity
+137|Rate
+138|Remove line
+139|Udhaar khata
+140|Who owes you, since when, and what came back.
+141|Total udhaar
+142|Collected this month
+143|Promised this week
+144|Recovered after reminders
+145|This month
+146|How old is the udhaar
+147|Who owes
+148|Payments received
+149|Search name or phone
+150|Overdue
+151|Due this week
+152|Promised
+153|Disputed
+154|reminded
+155|ago
+156|Got paid
+157|No udhaar here
+158|Nobody in this list owes you money.
+159|Delete payment
+160|No payments yet
+161|Every customer's bills, payments and balance in one place.
+162|Add customer
+163|business
+164|Supplier
+165|Same as the app
+166|Save
+167|Search name, phone, city or GSTIN
+168|No customers found
+169|Name
+170|Phone (for WhatsApp)
+171|City / area
+172|Type
+173|Udhaar allowed for (days)
+174|Bills on credit fall due after this many days.
+175|Language for WhatsApp messages
+176|Payment reminders go to this customer in this language.
+177|GSTIN (optional)
+178|State
+179|Filled from the GSTIN when there is one.
+180|Address
+181|Balance due
+182|Total business
+183|Total paid
+184|Credit period
+185|All customers
+186|Disputes the amount
+187|Resolve
+188|Call
+189|Payment promise
+190|Note a dispute
+191|Print statement
+192|Statement
+193|All bills and estimates
+194|Details
+195|Bill
+196|Balance
+197|Save promise
+198|Customer not found
+199|Edit customer
+200|No bills yet
+201|What does the customer say?
+202|Customer promised to pay
+203|Amount (₹)
+204|By date
+205|Note (optional)
+206|Export
+207|Source
+208|Status
+209|Zoho Books
+210|Won · invoiced
+211|Lost
+212|Accepted
+213|Sent
+214|Draft
+215|Every estimate made from a scanned parchi or by hand, with its Zoho Books sync status.
+216|Estimates this month
+217|Open (not yet pakka)
+218|Won (made pakka)
+219|Of all estimates
+220|Synced to Zoho Books
+221|Search number or customer
+222|No estimates here
+223|Scan a parchi to make your first estimate.
+224|Awaiting review
+225|Reading
+226|Review
+227|Every parchi you scanned, with its bill. Originals are always kept.
+228|Search file, party or bill number
+229|Delete document
+230|No documents here
+231|Scan a parchi to get started.
+232|Add item
+233|Stock
+234|Names customers write
+235|low
+236|Save item
+237|Add
+238|Search name, Hindi name, SKU, HSN
+239|No items found
+240|Add an item or import your list from Excel.
+241|Brand
+242|Stock in hand
+243|Leave empty to not track
+244|SKU / model code
+245|Barcode
+246|Check current rates
+247|Other names for this item
+248|How customers or staff write it, e.g. पिलर कॉक, piller cock. Used to match parchi lines.
+249|Save payment
+250|Bill total
+251|Save tax invoice
+252|Amount received (₹)
+253|How was it paid?
+254|Amount received now (₹)
+255|Paid by
+256|All estimates
+257|PDF
+258|Tax by GST rate
+259|Taxable
+260|Total
+261|B2B and B2C
+262|Tally XML
+263|Share this with your accountant for GSTR-1 and GSTR-3B. Check figures before filing.
+264|HSN summary
+265|From your tax invoices and payments. Estimates and cancelled bills are not counted.
+266|Month
+267|GST to pay
+268|Collected
+269|Udhaar now
+270|Sales, last 8 weeks
+271|Why estimates were lost
+272|No lost estimates yet. Mark estimates as lost with a reason to see this.
+273|Quoted
+274|Won
+275|Top items
+276|Top brands
+277|Best customers
+278|Sales by customer type
+279|From scanned parchis: lines that matched nothing, and items that were out of stock. Stock these to stop losing sales.
+280|Nothing yet. This fills up as you scan parchis.
+281|Insights
+282|What is selling, which estimates you win or lose, and what customers ask for that you don't have.
+283|Sales this week
+284|Estimates won
+285|Value lost on estimates
+286|Paid within 7 days of a reminder
+287|Business profile
+288|Bill numbering and printing
+289|Thermal 80 mm
+290|Thermal 58 mm
+291|How your bill looks
+292|Logo and signature print on every bill. The UPI QR lets customers pay the exact amount by scanning.
+293|Print a UPI QR for the amount due
+294|Save changes
+295|Start again
+296|Set up your own shop with items for your trade, or go back to the sample shop. Both replace what is here now.
+297|Set up my own shop
+298|Reset to sample shop
+299|None yet
+300|Remove
+301|Settings
+302|Your business details print on every bill.
+303|Business name
+304|GSTIN
+305|Phone
+306|Email
+307|UPI ID (printed on bills)
+308|Bank name
+309|Account number
+310|IFSC
+311|Terms on bill
+312|Tax invoice prefix
+313|Next invoice number
+314|Estimate prefix
+315|Default print size
+316|Shop logo
+317|Signature
+318|Logged-in devices
+319|Sign out a phone you lost or a staff member who left.
+320|Sign out all other devices
+321|Only this device
+322|This shop is saved on this device. Log in with your mobile number to save online, then every phone and computer that logs in shows here.
+323|Loading…
+324|This device
+325|Sign out
+326|Sign out when not in use
+327|On a shared shop computer, log out by itself after no use for:
+328|Login history
+329|Who can do what
+330|Action
+331|The server checks these rules on every save, so a staff phone cannot change what its role does not allow.
+332|Security
+333|Where your shop is logged in, who logged in, and what each role can do.
+334|Estimates go to Zoho Books with customer, HSN and GST, so your accountant gets the financial reports there.
+335|Professional plan
+336|Connected
+337|Synced
+338|Waiting
+339|Organization:
+340|Disconnect
+341|Connect Zoho Books
+342|This Zoho organisation is not on Indian GST. Estimates will sync without GSTIN and HSN.
+343|Demo mode: syncing shows how it works but sends nothing. It switches to real Zoho Books when the Zoho app keys are added on the server.
+344|GSTIN lookup
+345|Type a GSTIN and ParchiPe fills in the legal name, trade name, address, state and registration status.
+346|On
+347|Your business: Settings → Fetch business details
+348|Customers: add or edit a customer, enter GSTIN, Fetch
+349|Check digit and state code verified before any lookup
+350|Try it in Settings
+351|All supported platforms
+352|Download your data
+353|Integrations
+354|ParchiPe keeps all your data. These platforms receive approved estimates and bills, or bring in business details.
+355|Team
+356|See the app as another role
+357|Demo only: check what a staff member or accountant sees.
+358|Mobile
+359|Role
+360|Plan
+361|You are on
+362|Ask for a quote
+363|Current plan
+364|Payments
+365|Tally
+366|One file for TallyPrime: customer ledgers with GSTIN, your bills as Sales vouchers, and payments as Receipts.
+367|Download for Tally
+368|Basic plan and above
+369|In TallyPrime: Gateway of Tally → Import → Masters, then Import → Transactions, and pick this file both times. Try it on a test company first.
+370|What does your shop sell?
+371|We add common items with their HSN and GST, and the names customers write, so the first parchi reads well.
+372|Shop details for your bills
+373|You can change these any time in Settings.
+374|Which language for the app?
+375|Ready. How do you want to start?
+376|Start my shop
+377|Look around a sample shop first
+378|A wholesale shop with 2 months of bills, udhaar and reports. Start your own later from Settings.
+379|Back
+380|Continue
+381|← Back
+382|Shop name
+383|Your name
+384|GSTIN (leave empty if not registered)
+385|Shop mobile
+386|UPI ID for payments (optional)
+387|{n} parchi to check
+388|{n} parchis to check
+389|{name} missed a payment promise
+390|{name} promised to pay today
+391|{name} is overdue
+392|{n} estimate sent, no answer yet
+393|{n} estimates sent, no answer yet
+394|{n} item running low
+395|{n} items running low
+396|Good morning
+397|Good afternoon
+398|Good evening
+399|{n} bill
+400|{n} bills
+401|{n} item
+402|{n} items
+403|{n} estimates worth {amount} · {m} made from scanned parchis
+404|Round off
+405|AI reader is on: best for handwriting
+406|Reads on your phone for free
+407|Hindi parchi
+408|English parchi
+409|Sync all to Zoho ({n})
+410|No GSTIN
+411|Scanned parchi
+412|Typed
+413|{n}% vs last week
+414|{w} won · {l} lost · {o} open
+415|Top reason:
+416|None lost
+417|{n} sold
+418|Asked for, but you didn't have it
+419|Not connected
+420|Demo mode
+421|Included in your {plan} plan. Each shop signs in with its own Zoho account; ParchiPe never sees the Zoho password.
+422|{plan} plan and up
+423|All plans
+424|{n} items · {b} brands. When you fix a match while checking a parchi, the written name is remembered here.
+425|Import Excel (CSV)
+426|Import columns:
+427|Low stock
+428|Edit
+429|Delete {name}?
+430|to collect
+431|Valid format
+432|{mode} payment
+433|{n} invoices
+434|Last on
+435|No payment yet
+436|Oldest bill {n} days
+437|No open bills
+438|Statement of account:
+439|as on
+440|Sales, {month}
+441|{n} tax invoices
+442|{n} cancelled
+443|Past
+444|{n} days left
+445|B2B (buyer has GSTIN)
+446|B2C (no GSTIN)
+447|GSTR-1 working (Excel)
+448|Sales register
+449|Never
+450|{n} min
+451|{n} hours
+452|{n} hour
+453|Next:
+454|Uses your UPI ID
+455|(add it above)
+456|{n} parchis waiting for your check
+457|Log out
+458|Not in Zoho
+459|Remind
+460|Remind on WhatsApp
+461|paid until
+462|Your data stays the same on every plan.
+463|Switch to {plan}
+464|Free
+465|Renew
+466|Pay
+467|Demo: switching is instant and no payment is taken.
+468|Your plan is saved on the server.
+469|Remove {name}? They are signed out on every device.
+470|Each person logs in with their own mobile number.
+471|No limit on users.
+472|{n} of {max} users on your plan.
+473|GST summary
+474|Collections
+475|Udhaar ageing
+476|GSTR-1 (sales details)
+477|GSTR-3B (tax payment)
+478|Owes money
+479|Suppliers
+480|With remembered names
+481|Retail
+482|Contractor
+483|Plumber
+484|Electrician
+485|Dealer
+486|Builder
+487|Exact match
+488|Needs a look
+489|Not matched
+490|Price too high
+491|Item not in stock
+492|Bought from another shop
+493|Wanted another brand
+494|Customer delayed the work
+495|No reason noted
+496|Not in your item list
+497|Out of stock
+498|Lost an estimate: not in stock
+499|Billed
+500|Not synced
+501|Professional plan feature
+502|Scan parchis, make bills, take payments
+503|Cancel bills
+504|Delete payments
+505|See reports and insights
+506|Change shop settings and integrations
+507|Add or remove team members
+508|Change plan
+509|Cash
+510|Bank
+511|Cheque
+512|Owner
+513|Manager
+514|Staff
+515|Accountant
+516|Basic
+517|Professional
+518|Enterprise
+519|No GSTIN: treated as an unregistered buyer (B2C).
+520|Open
+521|Converted to invoice
+522|Search
+523|Language
+524|{n} payments
+525|{n} customers
+526|Accounting
+527|Each shop connects its own Zoho account. Estimates go across with customer, HSN and GST.
+528|Government
+529|Fetch a business’s legal name, address and status from its GSTIN.
+530|Bills, estimates and items as spreadsheets.
+531|Tax invoices as Tally sales vouchers to import.
+532|Messaging
+533|Send a bill to the customer from your phone.
+534|Approved bills post to Tally automatically.
+535|IRN and signed QR through a GST service provider.
+536|E-way bill from the same invoice.
+537|Customers send a parchi on WhatsApp, get the bill back.
+538|Payment link on every bill.
+539|Bills into Busy accounting software.
+540|Bills into Marg ERP.
+541|Storage
+542|Daily backup of bills and parchi photos.
+543|Developers
+544|Connect any software to ParchiPe.
+545|Connect now
+546|Available
+547|Coming next
+548|Planned
+549|30 parchis a month
+550|1 user
+551|Free reader on the phone
+552|Up to 200 parchis a month
+553|3 users
+554|Estimates and GST invoices
+555|Unlimited parchis
+556|10 users
+557|AI reader for handwritten parchis
+558|Unlimited users and volume
+559|Several Zoho Books organisations
+560|Custom rules and approvals
+561|Everything, including plan, team and security
+562|Billing, udhaar, items, customers, reports. Not plan or team.
+563|Scan parchis, make bills and take payments. No reports, settings or deleting.
+564|View bills, reports and udhaar, download for GST. Cannot change anything.
+565|Invoice
+566|Mode
+567|0–30 days
+568|31–60 days
+569|60+ days
+570|Save estimate
+571|{n} estimates
+572|Demo sync until Zoho is connected
+573|Fetch business details
+574|Change
+575|Upload
+576|Monthly
+577|Yearly · 2 months free
+578|Last month
+579|This financial year
+580|Everything
+581|Ledgers
+582|Sales bills
+583|Receipts

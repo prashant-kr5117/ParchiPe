@@ -7,6 +7,7 @@ import { Camera, FileText, Search, Trash2, Upload } from "lucide-react";
 import { Card, Empty, LinkButton, MatchBadge, PageHeader, Pill, cls } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import type { DocStatus } from "@/lib/types";
+import { tx } from "@/lib/tx";
 
 const TABS: { v: "all" | DocStatus; label: string }[] = [
   { v: "all", label: "All" }, { v: "review", label: "Awaiting review" }, { v: "billed", label: "Billed" }, { v: "processing", label: "Reading" },
@@ -33,19 +34,19 @@ function Documents() {
 
   return (
     <div>
-      <PageHeader title="Documents" sub="Every parchi you scanned, with its bill. Originals are always kept." actions={<LinkButton href="/app/capture"><Camera size={16} />Scan parchi</LinkButton>} />
+      <PageHeader title={tx("Documents")} sub={tx("Every parchi you scanned, with its bill. Originals are always kept.")} actions={<LinkButton href="/app/capture"><Camera size={16} />{tx("Scan parchi")}</LinkButton>} />
       <Card>
         <div className="p-4 flex flex-wrap gap-3 border-b border-line">
           <div className="flex rounded-[10px] border border-line overflow-x-auto text-sm font-semibold">
             {TABS.map((tab) => {
               const n = tab.v === "all" ? state.docs.length : state.docs.filter((d) => d.status === tab.v).length;
               return <button key={tab.v} onClick={() => router.replace(tab.v === "all" ? "/app/documents" : `/app/documents?status=${tab.v}`)}
-                className={cls("px-4 h-10 whitespace-nowrap", status === tab.v ? "bg-navy text-white" : "hover:bg-soft")}>{tab.label} <span className="opacity-70">{n}</span></button>;
+                className={cls("px-4 h-10 whitespace-nowrap", status === tab.v ? "bg-navy text-white" : "hover:bg-soft")}>{tx(tab.label)} <span className="opacity-70">{n}</span></button>;
             })}
           </div>
           <div className="relative flex-1 min-w-[200px] max-w-sm">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
-            <input id="docs-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search file, party or bill number" className="field pl-9" />
+            <input id="docs-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx("Search file, party or bill number")} className="field pl-9" />
           </div>
         </div>
         {rows.length ? (
@@ -64,19 +65,19 @@ function Documents() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    {d.status === "review" && <><MatchBadge status={worst} /><Pill tone="warn">Awaiting review</Pill></>}
-                    {d.status === "billed" && <Pill tone="ok">Billed{bill ? ` · ${bill.number}` : ""}</Pill>}
-                    {d.status === "processing" && <Pill tone="gray">Reading</Pill>}
+                    {d.status === "review" && <><MatchBadge status={worst} /><Pill tone="warn">{tx("Awaiting review")}</Pill></>}
+                    {d.status === "billed" && <Pill tone="ok">{tx("Billed")}{bill ? ` · ${bill.number}` : ""}</Pill>}
+                    {d.status === "processing" && <Pill tone="gray">{tx("Reading")}</Pill>}
                     {d.status !== "billed"
-                      ? <LinkButton href={`/app/review/${d.id}`} variant="secondary">Review</LinkButton>
-                      : bill && <LinkButton href={`/app/bills/${bill.id}`} variant="secondary">Open bill</LinkButton>}
-                    {d.status !== "billed" && <button onClick={() => { if (window.confirm("Delete this document? This cannot be undone.")) deleteDoc(d.id); }} className="size-10 grid place-items-center rounded-lg text-mute hover:text-bad hover:bg-white" aria-label="Delete document"><Trash2 size={16} /></button>}
+                      ? <LinkButton href={`/app/review/${d.id}`} variant="secondary">{tx("Review")}</LinkButton>
+                      : bill && <LinkButton href={`/app/bills/${bill.id}`} variant="secondary">{tx("Open bill")}</LinkButton>}
+                    {d.status !== "billed" && <button onClick={() => { if (window.confirm("Delete this document? This cannot be undone.")) deleteDoc(d.id); }} className="size-10 grid place-items-center rounded-lg text-mute hover:text-bad hover:bg-white" aria-label={tx("Delete document")}><Trash2 size={16} /></button>}
                   </div>
                 </li>
               );
             })}
           </ul>
-        ) : <Empty icon={<FileText />} title="No documents here" sub="Scan a parchi to get started." action={<LinkButton href="/app/capture">Scan parchi</LinkButton>} />}
+        ) : <Empty icon={<FileText />} title={tx("No documents here")} sub={tx("Scan a parchi to get started.")} action={<LinkButton href="/app/capture">{tx("Scan parchi")}</LinkButton>} />}
       </Card>
     </div>
   );

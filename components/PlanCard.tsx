@@ -6,6 +6,7 @@ import { Check, LoaderCircle, Receipt } from "lucide-react";
 import { Button, Card, Pill, cls } from "./ui";
 import { PLANS, rupees, type PlanId } from "@/lib/plans";
 import { useStore } from "@/lib/store";
+import { tx } from "@/lib/tx";
 
 interface Order { order_id: string; plan: PlanId; billing: string; amount: number; status: string; payment_id: string | null; created_at: string; paid_at: string | null }
 interface Status { online: boolean; gst: number; plan?: PlanId; billing?: string | null; paid_until?: string | null; orders: Order[] }
@@ -90,16 +91,16 @@ export function PlanCard({ toast }: { toast: (s: string) => void }) {
     <Card className="p-5 sm:p-6 mt-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-bold text-lg">Plan</p>
+          <p className="font-bold text-lg">{tx("Plan")}</p>
           <p className="text-sm text-mute">
-            You are on <b>{PLANS.find((p) => p.id === current)!.name}</b>
-            {st?.paid_until && current !== "free" ? <>, paid until <b>{dmy(st.paid_until)}</b></> : null}. Your data stays the same on every plan.
+            {tx("You are on")} <b>{PLANS.find((p) => p.id === current)!.name}</b>
+            {st?.paid_until && current !== "free" ? <>, {tx("paid until")} <b>{dmy(st.paid_until)}</b></> : null}. {tx("Your data stays the same on every plan.")}
           </p>
         </div>
         <div className="flex rounded-xl bg-soft p-1 text-sm font-semibold">
           {(["monthly", "yearly"] as const).map((b) => (
             <button key={b} type="button" onClick={() => setBilling(b)} className={cls("px-3 h-8 rounded-lg", billing === b ? "bg-white shadow-card" : "text-mute")}>
-              {b === "monthly" ? "Monthly" : "Yearly · 2 months free"}
+              {tx(b === "monthly" ? "Monthly" : "Yearly · 2 months free")}
             </button>
           ))}
         </div>
@@ -111,17 +112,17 @@ export function PlanCard({ toast }: { toast: (s: string) => void }) {
           const base = billing === "yearly" ? p.yearly : p.monthly;
           return (
             <div key={p.id} className={cls("rounded-xl border p-4 flex flex-col", isCur ? "border-teal ring-2 ring-teal/20 bg-teal-50/40" : "border-line")}>
-              <p className="font-bold">{p.name}</p>
+              <p className="font-bold">{tx(p.name)}</p>
               <p className="text-sm text-mute tnum">{price(p)}{pay && base && !custom ? ` + ${gst}% GST` : ""}</p>
-              <ul className="text-sm mt-3 space-y-1.5 flex-1">{p.highlights.slice(0, 3).map((h) => <li key={h} className="flex gap-1.5"><Check size={15} className="text-teal shrink-0 mt-0.5" />{h}</li>)}</ul>
+              <ul className="text-sm mt-3 space-y-1.5 flex-1">{p.highlights.slice(0, 3).map((h) => <li key={h} className="flex gap-1.5"><Check size={15} className="text-teal shrink-0 mt-0.5" />{tx(h)}</li>)}</ul>
               {custom ? (
-                <Link href="/pricing" className="mt-4 h-10 inline-flex items-center justify-center rounded-[10px] border border-line text-sm font-semibold hover:bg-soft">Ask for a quote</Link>
+                <Link href="/pricing" className="mt-4 h-10 inline-flex items-center justify-center rounded-[10px] border border-line text-sm font-semibold hover:bg-soft">{tx("Ask for a quote")}</Link>
               ) : isCur && !(pay && p.id !== "free") ? (
-                <p className="mt-4 h-10 inline-flex items-center justify-center rounded-[10px] text-sm font-semibold text-teal-dark bg-teal-50">Current plan</p>
+                <p className="mt-4 h-10 inline-flex items-center justify-center rounded-[10px] text-sm font-semibold text-teal-dark bg-teal-50">{tx("Current plan")}</p>
               ) : (
                 <Button variant={isCur ? "primary" : "secondary"} className="mt-4" disabled={!!busy} onClick={() => buy(p.id)}>
                   {busy === p.id && <LoaderCircle size={16} className="animate-spin" />}
-                  {p.id === "free" ? "Switch to Free" : pay ? `${isCur ? "Renew" : "Pay"} ${rupees(Math.round((base ?? 0) * (1 + gst / 100)))}` : `Switch to ${p.name}`}
+                  {p.id === "free" ? tx("Switch to {plan}", { plan: tx("Free") }) : pay ? `${tx(isCur ? "Renew" : "Pay")} ${rupees(Math.round((base ?? 0) * (1 + gst / 100)))}` : tx("Switch to {plan}", { plan: tx(p.name) })}
                 </Button>
               )}
             </div>
@@ -131,12 +132,12 @@ export function PlanCard({ toast }: { toast: (s: string) => void }) {
       <p className="text-xs text-mute mt-3">
         {pay ? "Pay by UPI, card or netbanking through Razorpay. Paying early adds the time to what you have left."
           : st?.online ? "Log in with your mobile number to buy a plan."
-          : `Demo: switching is instant and no payment is taken.${cloud.on ? " Your plan is saved on the server." : ""}`}
+          : `${tx("Demo: switching is instant and no payment is taken.")}${cloud.on ? " " + tx("Your plan is saved on the server.") : ""}`}
       </p>
 
       {!!st?.orders.length && (
         <div className="mt-5 pt-4 border-t border-line">
-          <p className="font-semibold text-sm flex items-center gap-2"><Receipt size={16} />Payments</p>
+          <p className="font-semibold text-sm flex items-center gap-2"><Receipt size={16} />{tx("Payments")}</p>
           <ul className="mt-2 divide-y divide-line text-sm">
             {st.orders.map((o) => (
               <li key={o.order_id} className="py-2.5 flex items-center gap-3">

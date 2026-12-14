@@ -46,5 +46,8 @@ export async function DELETE(req: NextRequest) {
   const sql = (await db())!;
   await sql`delete from members where shop = ${a.s.shop} and phone = ${phone}`;
   await sql`update sessions set revoked_at = now() where shop = ${a.s.shop} and phone = ${phone} and revoked_at is null`;
+  // a removed member who belongs to no other shop also loses their PIN, so adding them again lets them choose a new one
+  const still = (await sql`select 1 from members where phone = ${phone} union select 1 from shops where phone = ${phone}`) as unknown[];
+  if (!still.length) await sql`delete from login_pins where phone = ${phone}`;
   return NextResponse.json({ ok: true });
 }

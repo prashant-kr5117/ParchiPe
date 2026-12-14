@@ -13,6 +13,7 @@ import { todayISO } from "@/lib/seed";
 import { uid, useStore } from "@/lib/store";
 import { GstinFetch } from "@/components/GstinFetch";
 import type { Party, PartyKind } from "@/lib/types";
+import { tx } from "@/lib/tx";
 
 export default function PartiesPage() {
   return <Suspense><Parties /></Suspense>;
@@ -22,7 +23,6 @@ type Filter = "all" | "owes" | PartyKind | "supplier";
 
 function Parties() {
   const { state, upsertParty } = useStore();
-  const hi = state.lang === "hi";
   const params = useSearchParams();
   const router = useRouter();
   const [q, setQ] = useState(params.get("q") ?? "");
@@ -51,13 +51,13 @@ function Parties() {
 
   return (
     <div>
-      <PageHeader title={hi ? "ग्राहक" : "Customers"} sub={hi ? "हर ग्राहक का हिसाब, बिल और बकाया" : "Every customer's bills, payments and balance in one place."}
-        actions={<Button onClick={() => setEdit({ id: uid("p"), name: "", type: "customer", kind: "retail", state: state.business.state, stateCode: state.business.stateCode, creditDays: 15 })}><Plus size={16} />{hi ? "ग्राहक जोड़ें" : "Add customer"}</Button>} />
+      <PageHeader title={tx("Customers")} sub={tx("Every customer's bills, payments and balance in one place.")}
+        actions={<Button onClick={() => setEdit({ id: uid("p"), name: "", type: "customer", kind: "retail", state: state.business.state, stateCode: state.business.stateCode, creditDays: 15 })}><Plus size={16} />{tx("Add customer")}</Button>} />
 
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
         <div className="relative sm:w-80">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
-          <input id="parties-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, city or GSTIN" className="field pl-9 bg-white" />
+          <input id="parties-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx("Search name, phone, city or GSTIN")} className="field pl-9 bg-white" />
         </div>
         <Chips<Filter> value={filter} onChange={setFilter} options={[
           { v: "all", label: "All" },
@@ -84,18 +84,18 @@ function Parties() {
                   </div>
                   <div className="text-right tnum">
                     {l && l.balance > 0.5
-                      ? <><p className={cls("font-bold whitespace-nowrap", l.overdue > 0 && "text-bad")}>{money0(l.balance)}</p><p className="text-xs text-mute">{l.overdue > 0 ? "overdue" : "to collect"}</p></>
-                      : <><p className="font-semibold whitespace-nowrap text-mute">{money0(l?.billed ?? 0)}</p><p className="text-xs text-mute">business</p></>}
+                      ? <><p className={cls("font-bold whitespace-nowrap", l.overdue > 0 && "text-bad")}>{money0(l.balance)}</p><p className="text-xs text-mute">{tx(l.overdue > 0 ? "overdue" : "to collect")}</p></>
+                      : <><p className="font-semibold whitespace-nowrap text-mute">{money0(l?.billed ?? 0)}</p><p className="text-xs text-mute">{tx("business")}</p></>}
                   </div>
                   <ChevronRight size={18} className="text-mute" />
                 </Link>
               </li>
             ))}
           </ul>
-        ) : <Empty icon={<Users />} title="No customers found" />}
+        ) : <Empty icon={<Users />} title={tx("No customers found")} />}
       </Card>
 
-      <Modal open={!!edit} onClose={() => { setEdit(null); if (editId) router.replace("/app/parties"); }} title={edit && state.parties.some((p) => p.id === edit.id) ? "Edit customer" : "Add customer"}>
+      <Modal open={!!edit} onClose={() => { setEdit(null); if (editId) router.replace("/app/parties"); }} title={tx(edit && state.parties.some((p) => p.id === edit.id) ? "Edit customer" : "Add customer")}>
         {edit && <PartyForm key={edit.id} party={edit} onSave={(p) => {
           upsertParty(p); setEdit(null); setToast("Saved");
           if (editId) router.push(`/app/parties/${p.id}`);
@@ -118,40 +118,40 @@ function PartyForm({ party, onSave }: { party: Party; onSave(p: Party): void }) 
       const code = g.stateCode ?? f.stateCode;
       onSave({ ...f, name: f.name.trim(), gstin: f.gstin?.trim().toUpperCase() || undefined, stateCode: code, state: STATES[code] ?? f.state });
     }}>
-      <Field label="Name"><input id="pt-name" className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus /></Field>
+      <Field label={tx("Name")}><input id="pt-name" className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus /></Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Phone (for WhatsApp)"><input id="pt-phone" className="field" inputMode="tel" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-        <Field label="City / area"><input id="pt-city" className="field" value={f.city ?? ""} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
+        <Field label={tx("Phone (for WhatsApp)")}><input id="pt-phone" className="field" inputMode="tel" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+        <Field label={tx("City / area")}><input id="pt-city" className="field" value={f.city ?? ""} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
       </div>
-      <Field label="Type">
+      <Field label={tx("Type")}>
         <div className="flex flex-wrap gap-2">
           {(Object.keys(KIND_LABEL) as PartyKind[]).map((k) => (
-            <button type="button" key={k} data-on={f.type === "customer" && (f.kind ?? "retail") === k} className="chip" onClick={() => setF({ ...f, type: "customer", kind: k })}>{KIND_LABEL[k]}</button>
+            <button type="button" key={k} data-on={f.type === "customer" && (f.kind ?? "retail") === k} className="chip" onClick={() => setF({ ...f, type: "customer", kind: k })}>{tx(KIND_LABEL[k])}</button>
           ))}
-          <button type="button" data-on={f.type === "supplier"} className="chip" onClick={() => setF({ ...f, type: "supplier" })}>Supplier</button>
+          <button type="button" data-on={f.type === "supplier"} className="chip" onClick={() => setF({ ...f, type: "supplier" })}>{tx("Supplier")}</button>
         </div>
       </Field>
-      <Field label="Udhaar allowed for (days)" hint="Bills on credit fall due after this many days.">
+      <Field label={tx("Udhaar allowed for (days)")} hint={tx("Bills on credit fall due after this many days.")}>
         <input id="pt-credit" className="field tnum" inputMode="numeric" value={f.creditDays ?? 15} onChange={(e) => setF({ ...f, creditDays: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
       </Field>
-      <Field label="Language for WhatsApp messages" hint="Payment reminders go to this customer in this language.">
+      <Field label={tx("Language for WhatsApp messages")} hint={tx("Payment reminders go to this customer in this language.")}>
         <select id="pt-lang" className="field" value={f.lang ?? ""} onChange={(e) => setF({ ...f, lang: (e.target.value || undefined) as Party["lang"] })}>
-          <option value="">Same as the app</option>
+          <option value="">{tx("Same as the app")}</option>
           {LANGS.map((l) => <option key={l.id} value={l.id}>{l.name} · {l.en}</option>)}
         </select>
       </Field>
-      <Field label="GSTIN (optional)" hint={<span className={g.ok ? "text-ok" : "text-bad"}>{g.message}</span>}>
+      <Field label={tx("GSTIN (optional)")} hint={<span className={g.ok ? "text-ok" : "text-bad"}>{g.message.startsWith("Valid format · ") ? `${tx("Valid format")} · ${g.message.slice(15)}` : tx(g.message)}</span>}>
         <input id="pt-gstin" className="field uppercase tracking-wide" maxLength={15} value={f.gstin ?? ""} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} />
       </Field>
       {g.stateCode && <GstinFetch gstin={f.gstin ?? ""} onResult={(i) => setF({ ...f, name: f.name || i.tradeName || i.legalName, legalName: i.legalName, gstStatus: i.status, address: f.address || i.address, stateCode: i.stateCode, state: i.state })} />}
-      <Field label="State" hint="Filled from the GSTIN when there is one.">
+      <Field label={tx("State")} hint={tx("Filled from the GSTIN when there is one.")}>
         <select id="pt-state" className="field" disabled={!!g.stateCode} value={g.stateCode ?? f.stateCode} onChange={(e) => setF({ ...f, stateCode: e.target.value, state: STATES[e.target.value] })}>
           {Object.entries(STATES).map(([c, n]) => <option key={c} value={c}>{c} · {n}</option>)}
         </select>
       </Field>
-      <Field label="Address"><input id="pt-addr" className="field" value={f.address ?? ""} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
+      <Field label={tx("Address")}><input id="pt-addr" className="field" value={f.address ?? ""} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
       {err && <p className="text-bad text-sm" role="alert">{err}</p>}
-      <Button className="w-full h-12">Save</Button>
+      <Button className="w-full h-12">{tx("Save")}</Button>
     </form>
   );
 }

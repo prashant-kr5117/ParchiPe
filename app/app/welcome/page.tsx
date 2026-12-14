@@ -12,6 +12,7 @@ import { TRADES, freshState, starterItems, type Trade } from "@/lib/starter";
 import { useStore } from "@/lib/store";
 import { LANGS } from "@/lib/i18n";
 import type { Business, Lang } from "@/lib/types";
+import { tx } from "@/lib/tx";
 
 const ICON: Record<Trade, typeof Store> = { sanitary: Droplets, hardware: Hammer, electrical: Zap, paints: Paintbrush, kirana: ShoppingBasket, other: Store };
 
@@ -65,8 +66,8 @@ export default function Welcome() {
       <div className="mt-6 rounded-3xl bg-white shadow-card border border-line p-5 sm:p-7 fade-up" key={step}>
         {step === 0 && (
           <>
-            <h1 className="text-2xl font-bold tracking-tight">What does your shop sell?</h1>
-            <p className="text-mute mt-1">We add common items with their HSN and GST, and the names customers write, so the first parchi reads well.</p>
+            <h1 className="text-2xl font-bold tracking-tight">{tx("What does your shop sell?")}</h1>
+            <p className="text-mute mt-1">{tx("We add common items with their HSN and GST, and the names customers write, so the first parchi reads well.")}</p>
             <div className="grid sm:grid-cols-2 gap-2.5 mt-5">
               {TRADES.map((t) => {
                 const I = ICON[t.id];
@@ -84,34 +85,34 @@ export default function Welcome() {
 
         {step === 1 && (
           <>
-            <h1 className="text-2xl font-bold tracking-tight">Shop details for your bills</h1>
-            <p className="text-mute mt-1">You can change these any time in Settings.</p>
+            <h1 className="text-2xl font-bold tracking-tight">{tx("Shop details for your bills")}</h1>
+            <p className="text-mute mt-1">{tx("You can change these any time in Settings.")}</p>
             <div className="grid gap-3.5 mt-5">
-              <Field label="Shop name"><input id="w-name" className="field" value={b.name} onChange={(e) => set({ name: e.target.value })} placeholder="Sharma Sanitary Store" autoFocus /></Field>
-              <Field label="Your name"><input id="w-owner" className="field" value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Ramesh Sharma" /></Field>
-              <Field label="GSTIN (leave empty if not registered)">
+              <Field label={tx("Shop name")}><input id="w-name" className="field" value={b.name} onChange={(e) => set({ name: e.target.value })} placeholder="Sharma Sanitary Store" autoFocus /></Field>
+              <Field label={tx("Your name")}><input id="w-owner" className="field" value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Ramesh Sharma" /></Field>
+              <Field label={tx("GSTIN (leave empty if not registered)")}>
                 <div className="flex gap-2">
                   <input id="w-gstin" className="field uppercase" value={b.gstin} maxLength={15} onChange={(e) => set({ gstin: e.target.value.toUpperCase() })} placeholder="09ABCDE1234F1Z5" />
                   <GstinFetch gstin={b.gstin} onResult={(i) => set({ name: b.name || i.tradeName || i.legalName, address: i.address || b.address, state: i.state, stateCode: i.stateCode })} />
                 </div>
               </Field>
               <div className="grid sm:grid-cols-2 gap-3.5">
-                <Field label="State">
+                <Field label={tx("State")}>
                   <select id="w-state" className="field" value={b.stateCode} onChange={(e) => set({ stateCode: e.target.value, state: STATES[e.target.value] })}>
                     {Object.entries(STATES).map(([c, n]) => <option key={c} value={c}>{c} · {n}</option>)}
                   </select>
                 </Field>
-                <Field label="Shop mobile"><input id="w-phone" className="field" inputMode="tel" value={b.phone} onChange={(e) => set({ phone: e.target.value })} /></Field>
+                <Field label={tx("Shop mobile")}><input id="w-phone" className="field" inputMode="tel" value={b.phone} onChange={(e) => set({ phone: e.target.value })} /></Field>
               </div>
-              <Field label="Address"><input id="w-addr" className="field" value={b.address} onChange={(e) => set({ address: e.target.value })} placeholder="Shop no., market, city" /></Field>
-              <Field label="UPI ID for payments (optional)"><input id="w-upi" className="field" value={b.upiId} onChange={(e) => set({ upiId: e.target.value.trim() })} placeholder="shopname@okaxis" /></Field>
+              <Field label={tx("Address")}><input id="w-addr" className="field" value={b.address} onChange={(e) => set({ address: e.target.value })} placeholder="Shop no., market, city" /></Field>
+              <Field label={tx("UPI ID for payments (optional)")}><input id="w-upi" className="field" value={b.upiId} onChange={(e) => set({ upiId: e.target.value.trim() })} placeholder="shopname@okaxis" /></Field>
             </div>
           </>
         )}
 
         {step === 2 && (
           <>
-            <h1 className="text-2xl font-bold tracking-tight">Which language for the app?</h1>
+            <h1 className="text-2xl font-bold tracking-tight">{tx("Which language for the app?")}</h1>
             <p className="text-mute mt-1">Menus and WhatsApp reminders use this language; other screens are in English or Hindi for now. Parchis in Hindi or English are read either way.</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-5">
               {LANGS.map((l) => (
@@ -125,15 +126,15 @@ export default function Welcome() {
 
         {step === 3 && (
           <>
-            <h1 className="text-2xl font-bold tracking-tight">Ready. How do you want to start?</h1>
+            <h1 className="text-2xl font-bold tracking-tight">{tx("Ready. How do you want to start?")}</h1>
             <button type="button" onClick={() => finish(false)} className="mt-5 w-full text-left rounded-2xl border-2 border-teal bg-teal-50 p-5 hover:bg-teal-100">
-              <div className="flex items-center gap-2"><Check size={20} className="text-teal-dark" /><p className="font-bold text-lg">Start my shop</p></div>
+              <div className="flex items-center gap-2"><Check size={20} className="text-teal-dark" /><p className="font-bold text-lg">{tx("Start my shop")}</p></div>
               <p className="text-sm text-mute mt-1">{b.name || "Your shop"} with {items.length ? `${items.length} common ${TRADES.find((t) => t.id === trade)?.label.toLowerCase()} items` : "an empty item list"}. Then scan your first parchi.</p>
               {items.length > 0 && <p className="text-xs text-mute mt-2 truncate">{items.slice(0, 4).map((i) => i.name).join(" · ")} …</p>}
             </button>
             <button type="button" onClick={() => finish(true)} className="mt-3 w-full text-left rounded-2xl border border-line p-5 hover:bg-soft">
-              <div className="flex items-center gap-2"><Sparkles size={20} className="text-violet" /><p className="font-bold text-lg">Look around a sample shop first</p></div>
-              <p className="text-sm text-mute mt-1">A wholesale shop with 2 months of bills, udhaar and reports. Start your own later from Settings.</p>
+              <div className="flex items-center gap-2"><Sparkles size={20} className="text-violet" /><p className="font-bold text-lg">{tx("Look around a sample shop first")}</p></div>
+              <p className="text-sm text-mute mt-1">{tx("A wholesale shop with 2 months of bills, udhaar and reports. Start your own later from Settings.")}</p>
             </button>
           </>
         )}
@@ -142,11 +143,11 @@ export default function Welcome() {
 
         {step < 3 && (
           <div className="mt-6 flex gap-3">
-            {step > 0 && <Button variant="secondary" onClick={() => setStep(step - 1)}><ArrowLeft size={16} />Back</Button>}
-            <Button className="flex-1" onClick={next}>Continue<ArrowRight size={16} /></Button>
+            {step > 0 && <Button variant="secondary" onClick={() => setStep(step - 1)}><ArrowLeft size={16} />{tx("Back")}</Button>}
+            <Button className="flex-1" onClick={next}>{tx("Continue")}<ArrowRight size={16} /></Button>
           </div>
         )}
-        {step === 3 && <button type="button" onClick={() => setStep(2)} className="mt-4 text-sm font-semibold text-mute hover:text-ink">← Back</button>}
+        {step === 3 && <button type="button" onClick={() => setStep(2)} className="mt-4 text-sm font-semibold text-mute hover:text-ink">{tx("← Back")}</button>}
       </div>
     </div>
   );

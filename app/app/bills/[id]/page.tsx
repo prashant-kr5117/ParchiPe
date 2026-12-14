@@ -16,6 +16,7 @@ import { useStore } from "@/lib/store";
 import { syncEstimate, usePlan, useZohoStatus, zohoLabel } from "@/lib/zoho-client";
 import { UpgradeNote } from "@/components/UpgradeNote";
 import type { Business, EstStatus } from "@/lib/types";
+import { tx } from "@/lib/tx";
 
 const LOST_REASONS = ["Price too high", "Item not in stock", "Bought from another shop", "Wanted another brand", "Customer delayed the work"];
 const EST_LABEL: Record<EstStatus, string> = { draft: "Draft", sent: "Sent", accepted: "Accepted", lost: "Lost" };
@@ -35,7 +36,7 @@ export default function BillPage() {
   const [lost, setLost] = useState(false);
   const zohoOk = usePlan().has("zoho");
 
-  if (!bill) return <Card><Empty icon={<Receipt />} title="Bill not found" action={<LinkButton href="/app/bills" variant="secondary">All bills</LinkButton>} /></Card>;
+  if (!bill) return <Card><Empty icon={<Receipt />} title={tx("Bill not found")} action={<LinkButton href="/app/bills" variant="secondary">{tx("All bills")}</LinkButton>} /></Card>;
 
   const party = state.parties.find((p) => p.id === bill.partyId);
   const t = billTotals(bill, state.business, state.parties);
@@ -67,15 +68,15 @@ export default function BillPage() {
         <Link href={isInv ? "/app/bills" : "/app/estimates"} className="inline-flex items-center gap-1.5 text-sm font-semibold text-mute hover:text-ink mb-4"><ArrowLeft size={16} />{isInv ? "Bills" : "Estimates"}</Link>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-sm text-mute font-semibold">{isInv ? "Tax invoice" : "Estimate"} · {bill.number}</p>
+            <p className="text-sm text-mute font-semibold">{tx(isInv ? "Tax invoice" : "Estimate")} · {bill.number}</p>
             <h1 className="text-[24px] sm:text-[28px] font-bold tracking-tight">{party ? <Link href={`/app/parties/${party.id}`} className="hover:underline">{party.name}</Link> : "—"}</h1>
             <div className="flex flex-wrap gap-2 mt-2">
-              {!live && <Pill tone="bad">Cancelled</Pill>}
-              {isInv && live && (due <= 0.5 ? <Pill tone="ok">Paid</Pill> : paid > 0 ? <Pill tone="warn">Part paid · {money0(due)} due</Pill> : <Pill tone="bad">Unpaid · on udhaar</Pill>)}
-              {est && <Pill tone={est === "lost" ? "bad" : est === "accepted" ? "ok" : "violet"}>{EST_LABEL[est]}{est === "lost" && bill.lostReason ? `: ${bill.lostReason}` : ""}</Pill>}
+              {!live && <Pill tone="bad">{tx("Cancelled")}</Pill>}
+              {isInv && live && (due <= 0.5 ? <Pill tone="ok">{tx("Paid")}</Pill> : paid > 0 ? <Pill tone="warn">Part paid · {money0(due)} due</Pill> : <Pill tone="bad">{tx("Unpaid · on udhaar")}</Pill>)}
+              {est && <Pill tone={est === "lost" ? "bad" : est === "accepted" ? "ok" : "violet"}>{tx(EST_LABEL[est])}{est === "lost" && bill.lostReason ? `: ${tx(bill.lostReason ?? "")}` : ""}</Pill>}
               {converted && <Link href={`/app/bills/${converted.id}`}><Pill tone="ok">Made pakka: {converted.number}</Pill></Link>}
               {from && <Link href={`/app/bills/${from.id}`}><Pill tone="gray">From estimate {from.number}</Pill></Link>}
-              {doc && <Link href={`/app/review/${doc.id}`}><Pill tone="gray">From scanned parchi</Pill></Link>}
+              {doc && <Link href={`/app/review/${doc.id}`}><Pill tone="gray">{tx("From scanned parchi")}</Pill></Link>}
               {bill.sentAt && <Pill tone="gray">Shared {bill.sentAt.slice(0, 10).split("-").reverse().join("/")}</Pill>}
               {!isInv && <Pill tone={zohoLabel(bill.zoho).tone}>Zoho: {zohoLabel(bill.zoho).text}</Pill>}
             </div>
@@ -87,11 +88,11 @@ export default function BillPage() {
           {isInv && live && (
             <Card className="p-5">
               <div className="flex items-center justify-between gap-3">
-                <p className="font-bold">Payment</p>
-                {due > 0.5 && <Button onClick={() => setPay(true)} className="min-h-10 h-10 text-sm"><Wallet size={16} />Record payment</Button>}
+                <p className="font-bold">{tx("Payment")}</p>
+                {due > 0.5 && <Button onClick={() => setPay(true)} className="min-h-10 h-10 text-sm"><Wallet size={16} />{tx("Record payment")}</Button>}
               </div>
               <div className="mt-3 h-2.5 rounded-full bg-soft overflow-hidden"><div className="h-full bg-ok" style={{ width: `${(paid / Math.max(t.total, 1)) * 100}%` }} /></div>
-              <div className="flex justify-between text-sm mt-2 tnum"><span>Paid <b className="text-ok">{money0(paid)}</b></span><span>Due <b className={due > 0.5 ? "text-bad" : ""}>{money0(due)}</b></span></div>
+              <div className="flex justify-between text-sm mt-2 tnum"><span>{tx("Paid")} <b className="text-ok">{money0(paid)}</b></span><span>{tx("Due")} <b className={due > 0.5 ? "text-bad" : ""}>{money0(due)}</b></span></div>
               {pays.length > 0 && (
                 <ul className="mt-3 border-t border-line pt-2 text-sm">
                   {pays.map((p) => <li key={p.id} className="flex justify-between py-1"><span className="text-mute">{p.date.split("-").reverse().join("/")} · {MODES.find((m) => m.v === p.mode)?.label}</span><span className="tnum font-semibold">{money0(p.amount)}</span></li>)}
@@ -102,7 +103,7 @@ export default function BillPage() {
 
           {!isInv && live && (
             <Card className="p-5">
-              <p className="font-bold">Where is this estimate?</p>
+              <p className="font-bold">{tx("Where is this estimate?")}</p>
               {converted ? (
                 <p className="mt-2 text-sm flex items-center gap-2 text-ok font-semibold"><CheckCircle2 size={18} />Won: made into tax invoice {converted.number}</p>
               ) : (
@@ -117,14 +118,14 @@ export default function BillPage() {
           )}
 
           <Card className="p-5">
-            <p className="font-bold">Send or print</p>
+            <p className="font-bold">{tx("Send or print")}</p>
             <div className="grid grid-cols-2 gap-2 mt-3">
               <button onClick={share} className="col-span-2 inline-flex items-center justify-center gap-2 h-12 rounded-xl text-white font-semibold bg-[#1aa457] hover:bg-[#168f4b]"><MessageCircle size={18} />Send on WhatsApp{isInv && due > 0 ? " with UPI link" : ""}</button>
-              <Button variant="secondary" onClick={() => window.print()}><Printer size={16} />Print / PDF</Button>
-              <Button variant="secondary" onClick={() => { navigator.clipboard?.writeText(message).then(() => { store.markSent(bill.id); setToast("Copied. Paste it in any chat."); }); }}><Copy size={16} />Copy text</Button>
+              <Button variant="secondary" onClick={() => window.print()}><Printer size={16} />{tx("Print / PDF")}</Button>
+              <Button variant="secondary" onClick={() => { navigator.clipboard?.writeText(message).then(() => { store.markSent(bill.id); setToast("Copied. Paste it in any chat."); }); }}><Copy size={16} />{tx("Copy text")}</Button>
             </div>
             <div className="flex items-center gap-2 mt-3 flex-wrap">
-              <span className="text-sm font-semibold text-mute">Paper</span>
+              <span className="text-sm font-semibold text-mute">{tx("Paper")}</span>
               {(["A4", "80mm", "58mm"] as const).map((s) => (
                 <button key={s} onClick={() => setSize(s)} className={cls("px-3 h-9 rounded-lg text-sm font-semibold border", size === s ? "bg-navy text-white border-navy" : "border-line bg-white hover:bg-soft")}>{s === "A4" ? "A4" : `Thermal ${s.replace("mm", " mm")}`}</button>
               ))}
@@ -143,19 +144,19 @@ export default function BillPage() {
               setToast(z.status === "error" ? z.error ?? "Sync failed" : `Sent to Zoho Books${z.status === "demo" ? " (demo)" : ""}: ${z.number}`);
             }}>{syncing ? <LoaderCircle size={16} className="animate-spin" /> : <RefreshCw size={16} />}{bill.zoho && bill.zoho.status !== "error" ? "Resync to Zoho" : "Sync to Zoho Books"}</Button>
           )}
-          {!isInv && live && !converted && est !== "sent" && <Button variant="ghost" onClick={() => store.setEstStatus(bill.id, "sent")}><Send size={16} />Mark as sent</Button>}
-          {live && can(store.cloud.role, "cancelBills") && <Button variant="danger" onClick={() => { if (window.confirm(`Cancel ${bill.number}? It stays in your records, marked cancelled.`)) store.cancelBill(bill.id); }}><Ban size={16} />Cancel bill</Button>}
+          {!isInv && live && !converted && est !== "sent" && <Button variant="ghost" onClick={() => store.setEstStatus(bill.id, "sent")}><Send size={16} />{tx("Mark as sent")}</Button>}
+          {live && can(store.cloud.role, "cancelBills") && <Button variant="danger" onClick={() => { if (window.confirm(`Cancel ${bill.number}? It stays in your records, marked cancelled.`)) store.cancelBill(bill.id); }}><Ban size={16} />{tx("Cancel bill")}</Button>}
         </div>
-        <p className="text-sm font-semibold text-mute mt-6 mb-2">Preview</p>
+        <p className="text-sm font-semibold text-mute mt-6 mb-2">{tx("Preview")}</p>
       </div>
 
       <BillDocument bill={bill} business={state.business} parties={state.parties} size={size} due={isInv ? due : t.total} />
 
       {pay && party && <PaymentModal open onClose={() => setPay(false)} party={party} billId={bill.id} suggested={due} onSaved={(n) => setToast(`${money0(n)} saved`)} />}
-      <Modal open={lost} onClose={() => setLost(false)} title="Why was it lost?">
+      <Modal open={lost} onClose={() => setLost(false)} title={tx("Why was it lost?")}>
         <div className="grid gap-2">
           {LOST_REASONS.map((r) => (
-            <button key={r} onClick={() => { store.setEstStatus(bill.id, "lost", r); setLost(false); setToast("Marked lost. It counts in Insights."); }} className="h-12 px-4 rounded-xl border border-line text-left font-semibold hover:bg-soft flex items-center gap-3"><ThumbsDown size={16} className="text-mute" />{r}</button>
+            <button key={r} onClick={() => { store.setEstStatus(bill.id, "lost", r); setLost(false); setToast("Marked lost. It counts in Insights."); }} className="h-12 px-4 rounded-xl border border-line text-left font-semibold hover:bg-soft flex items-center gap-3"><ThumbsDown size={16} className="text-mute" />{tx(r)}</button>
           ))}
         </div>
       </Modal>

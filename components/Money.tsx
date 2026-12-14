@@ -8,6 +8,7 @@ import { upiLink, waLink, type PartyLedger } from "@/lib/ledger";
 import { todayISO } from "@/lib/seed";
 import { useStore } from "@/lib/store";
 import type { Business, Lang, Party, PayMode } from "@/lib/types";
+import { tx } from "@/lib/tx";
 
 export const MODES: { v: PayMode; label: string; icon: typeof Banknote }[] = [
   { v: "cash", label: "Cash", icon: Banknote },
@@ -22,7 +23,7 @@ export function ModePicker({ value, onChange }: { value: PayMode; onChange(v: Pa
       {MODES.map((m) => (
         <button key={m.v} type="button" onClick={() => onChange(m.v)}
           className={cls("h-16 rounded-xl border-2 flex flex-col items-center justify-center gap-1 text-sm font-semibold", value === m.v ? "border-teal bg-teal-50 text-teal-dark" : "border-line hover:bg-soft")}>
-          <m.icon size={18} />{m.label}
+          <m.icon size={18} />{tx(m.label)}
         </button>
       ))}
     </div>
@@ -50,7 +51,7 @@ export function PaymentModal({ open, onClose, party, billId, suggested, onSaved 
         onSaved?.(n);
         onClose();
       }}>
-        <Field label="Amount received (₹)">
+        <Field label={tx("Amount received (₹)")}>
           <input id="pay-amount" className="field text-[22px] font-bold tnum h-14" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} autoFocus />
         </Field>
         {suggested ? (
@@ -60,13 +61,13 @@ export function PaymentModal({ open, onClose, party, billId, suggested, onSaved 
             ))}
           </div>
         ) : null}
-        <Field label="How was it paid?"><ModePicker value={mode} onChange={setMode} /></Field>
+        <Field label={tx("How was it paid?")}><ModePicker value={mode} onChange={setMode} /></Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Date"><input id="pay-date" type="date" className="field" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} /></Field>
-          <Field label="Note (optional)"><input id="pay-note" className="field" value={note} placeholder="UPI ref, cheque no." onChange={(e) => setNote(e.target.value)} /></Field>
+          <Field label={tx("Date")}><input id="pay-date" type="date" className="field" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} /></Field>
+          <Field label={tx("Note (optional)")}><input id="pay-note" className="field" value={note} placeholder="UPI ref, cheque no." onChange={(e) => setNote(e.target.value)} /></Field>
         </div>
         {err && <p className="text-bad text-sm" role="alert">{err}</p>}
-        <Button className="w-full h-12">Save payment</Button>
+        <Button className="w-full h-12">{tx("Save payment")}</Button>
       </form>
     </Modal>
   );
@@ -99,7 +100,7 @@ export function RemindButton({ ledger, compact, className }: { ledger: PartyLedg
     <a href={waLink(ledger.party.phone, reminderText(state.business, ledger, state.lang))} target="_blank" rel="noopener"
       onClick={() => logReminder({ partyId: ledger.party.id, channel: "whatsapp", amount: ledger.balance, note: "WhatsApp reminder with UPI link" })}
       className={cls("inline-flex items-center justify-center gap-2 rounded-xl font-semibold text-white bg-[#1aa457] hover:bg-[#168f4b] transition-colors", compact ? "h-10 px-3 text-sm" : "h-11 px-4", className)}>
-      <MessageCircle size={compact ? 16 : 18} />{compact ? "Remind" : "Remind on WhatsApp"}
+      <MessageCircle size={compact ? 16 : 18} />{tx(compact ? "Remind" : "Remind on WhatsApp")}
     </a>
   );
 }
@@ -114,7 +115,7 @@ export function InvoicePayModal({ open, total, partyName, onClose, onConfirm }: 
   const [err, setErr] = useState("");
   return (
     <Modal open={open} onClose={onClose} title={`How is ${partyName ?? "the customer"} paying?`}>
-      <p className="text-mute text-sm">Bill total</p>
+      <p className="text-mute text-sm">{tx("Bill total")}</p>
       <p className="text-[30px] font-bold tnum -mt-1">{money0(total)}</p>
       <div className="grid grid-cols-3 gap-2 mt-4">
         {([["full", "Paid in full"], ["part", "Part paid"], ["credit", "Udhaar"]] as const).map(([v, label]) => (
@@ -122,10 +123,10 @@ export function InvoicePayModal({ open, total, partyName, onClose, onConfirm }: 
         ))}
       </div>
       {how === "part" && (
-        <div className="mt-4"><Field label="Amount received now (₹)"><input id="inv-part" className="field text-lg font-bold tnum" inputMode="decimal" value={part} onChange={(e) => setPart(e.target.value.replace(/[^\d.]/g, ""))} autoFocus /></Field>
+        <div className="mt-4"><Field label={tx("Amount received now (₹)")}><input id="inv-part" className="field text-lg font-bold tnum" inputMode="decimal" value={part} onChange={(e) => setPart(e.target.value.replace(/[^\d.]/g, ""))} autoFocus /></Field>
           {Number(part) > 0 && Number(part) < total && <p className="text-sm text-bad mt-1.5 font-semibold">{money0(total - Number(part))} goes to udhaar</p>}</div>
       )}
-      {how !== "credit" && <div className="mt-4"><Field label="Paid by"><ModePicker value={mode} onChange={setMode} /></Field></div>}
+      {how !== "credit" && <div className="mt-4"><Field label={tx("Paid by")}><ModePicker value={mode} onChange={setMode} /></Field></div>}
       {how === "credit" && <p className="mt-4 text-sm rounded-xl bg-bad-50 text-bad p-3 font-medium">The full {money0(total)} is added to this customer&apos;s udhaar. You can send a WhatsApp reminder with a UPI link any time.</p>}
       {err && <p className="text-bad text-sm mt-3" role="alert">{err}</p>}
       <Button className="w-full h-12 mt-5" onClick={() => {
@@ -134,7 +135,7 @@ export function InvoicePayModal({ open, total, partyName, onClose, onConfirm }: 
         const n = Number(part);
         if (!(n > 0 && n < total)) return setErr(`Enter an amount between ₹1 and ${money0(total - 1)}.`);
         onConfirm({ amount: n, mode });
-      }}>Save tax invoice</Button>
+      }}>{tx("Save tax invoice")}</Button>
     </Modal>
   );
 }

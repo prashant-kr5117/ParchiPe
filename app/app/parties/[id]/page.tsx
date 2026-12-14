@@ -11,11 +11,11 @@ import { addDays, ledgers } from "@/lib/ledger";
 import { todayISO } from "@/lib/seed";
 import { useStore } from "@/lib/store";
 import { KIND_LABEL } from "@/lib/labels";
+import { tx } from "@/lib/tx";
 
 export default function PartyPage() {
   const { id } = useParams<{ id: string }>();
   const { state, patchParty } = useStore();
-  const hi = state.lang === "hi";
   const today = todayISO();
   const party = state.parties.find((p) => p.id === id);
   const [pay, setPay] = useState(false);
@@ -31,40 +31,40 @@ export default function PartyPage() {
     const bills = state.bills.filter((b) => b.partyId === party.id && b.type === "invoice" && b.status === "final")
       .map((b) => ({ date: b.date, kind: "bill" as const, id: b.id, label: b.number, debit: billTotals(b, state.business, state.parties).total, credit: 0 }));
     const pays = state.payments.filter((p) => p.partyId === party.id)
-      .map((p) => ({ date: p.date, kind: "pay" as const, id: p.id, label: `${MODES.find((m) => m.v === p.mode)?.label} payment${p.note ? ` · ${p.note}` : ""}`, debit: 0, credit: p.amount }));
+      .map((p) => ({ date: p.date, kind: "pay" as const, id: p.id, label: `${tx("{mode} payment", { mode: tx(MODES.find((m) => m.v === p.mode)?.label ?? "") })}${p.note ? ` · ${tx(p.note)}` : ""}`, debit: 0, credit: p.amount }));
     let run = 0;
     return [...bills, ...pays].sort((a, b) => a.date.localeCompare(b.date) || (a.kind === "bill" ? -1 : 1))
       .map((r) => ({ ...r, balance: (run += r.debit - r.credit) })).reverse();
   }, [state, party]);
 
-  if (!party) return <Card><Empty icon={<Users />} title="Customer not found" action={<LinkButton href="/app/parties" variant="secondary">All customers</LinkButton>} /></Card>;
+  if (!party) return <Card><Empty icon={<Users />} title={tx("Customer not found")} action={<LinkButton href="/app/parties" variant="secondary">{tx("All customers")}</LinkButton>} /></Card>;
 
   const bills = state.bills.filter((b) => b.partyId === party.id);
   const balance = led?.balance ?? 0;
 
   return (
     <div>
-      <Link href="/app/parties" className="no-print inline-flex items-center gap-1.5 text-sm font-semibold text-mute hover:text-ink mb-4"><ArrowLeft size={16} />{hi ? "ग्राहक" : "Customers"}</Link>
+      <Link href="/app/parties" className="no-print inline-flex items-center gap-1.5 text-sm font-semibold text-mute hover:text-ink mb-4"><ArrowLeft size={16} />{tx("Customers")}</Link>
 
       <div className="flex flex-wrap items-center gap-4">
         <Avatar name={party.name} size={56} tone={led && led.overdue > 0 ? "bad" : "teal"} />
         <div className="flex-1 min-w-[200px]">
           <h1 className="text-[24px] sm:text-[28px] font-bold tracking-tight leading-tight">{party.name}</h1>
           <div className="flex flex-wrap items-center gap-2 mt-1 text-sm text-mute">
-            <Pill tone="teal">{KIND_LABEL[party.kind ?? "retail"]}</Pill>
+            <Pill tone="teal">{tx(KIND_LABEL[party.kind ?? "retail"])}</Pill>
             {party.city && <span className="inline-flex items-center gap-1"><MapPin size={14} />{party.city}</span>}
             {party.phone && <span>{party.phone}</span>}
             <span>{party.gstin ? `GSTIN ${party.gstin}` : "No GSTIN"}</span>
           </div>
         </div>
-        <Link href={`/app/parties?edit=${party.id}`} className="no-print size-10 grid place-items-center rounded-xl border border-line hover:bg-soft" aria-label="Edit customer"><Pencil size={17} /></Link>
+        <Link href={`/app/parties?edit=${party.id}`} className="no-print size-10 grid place-items-center rounded-xl border border-line hover:bg-soft" aria-label={tx("Edit customer")}><Pencil size={17} /></Link>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-5">
-        <Stat label={hi ? "बाकी" : "Balance due"} value={money0(Math.max(balance, 0))} sub={balance < -0.5 ? `Advance ${money0(-balance)}` : led?.overdue ? <span className="text-bad font-semibold">{money0(led.overdue)} overdue</span> : "Nothing overdue"} tone="bad" icon={<Wallet size={16} />} />
-        <Stat label={hi ? "कुल बिक्री" : "Total business"} value={money0(led?.billed ?? 0)} sub={`${bills.filter((b) => b.type === "invoice").length} invoices`} tone="teal" icon={<Receipt size={16} />} />
-        <Stat label={hi ? "कुल आया" : "Total paid"} value={money0(led?.paid ?? 0)} sub={led?.lastPayment ? `Last on ${led.lastPayment.split("-").reverse().join("/")}` : "No payment yet"} tone="ok" icon={<Wallet size={16} />} />
-        <Stat label={hi ? "उधार की अवधि" : "Credit period"} value={`${party.creditDays ?? 15} days`} sub={led?.open.length ? `Oldest bill ${led.oldestDays} days` : "No open bills"} tone="navy" icon={<Handshake size={16} />} />
+        <Stat label={tx("Balance due")} value={money0(Math.max(balance, 0))} sub={balance < -0.5 ? `Advance ${money0(-balance)}` : led?.overdue ? <span className="text-bad font-semibold">{money0(led.overdue)} overdue</span> : "Nothing overdue"} tone="bad" icon={<Wallet size={16} />} />
+        <Stat label={tx("Total business")} value={money0(led?.billed ?? 0)} sub={tx("{n} invoices", { n: bills.filter((b) => b.type === "invoice").length })} tone="teal" icon={<Receipt size={16} />} />
+        <Stat label={tx("Total paid")} value={money0(led?.paid ?? 0)} sub={led?.lastPayment ? `${tx("Last on")} ${led.lastPayment.split("-").reverse().join("/")}` : tx("No payment yet")} tone="ok" icon={<Wallet size={16} />} />
+        <Stat label={tx("Credit period")} value={`${party.creditDays ?? 15} ${tx("days")}`} sub={led?.open.length ? tx("Oldest bill {n} days", { n: led.oldestDays }) : tx("No open bills")} tone="navy" icon={<Handshake size={16} />} />
       </div>
 
       {(party.promise || party.dispute) && (
@@ -73,44 +73,44 @@ export default function PartyPage() {
             <div className="rounded-2xl border border-warn/30 bg-warn-50 p-4 flex gap-3">
               <Handshake className="text-warn shrink-0" size={20} />
               <div className="flex-1"><p className="font-semibold">Promised {money0(party.promise.amount)} by {party.promise.date.split("-").reverse().join("/")}</p>{party.promise.note && <p className="text-sm text-mute">{party.promise.note}</p>}</div>
-              <button className="text-sm font-semibold text-warn no-print" onClick={() => patchParty(party.id, { promise: undefined })}>Clear</button>
+              <button className="text-sm font-semibold text-warn no-print" onClick={() => patchParty(party.id, { promise: undefined })}>{tx("Clear")}</button>
             </div>
           )}
           {party.dispute && (
             <div className="rounded-2xl border border-bad/20 bg-bad-50 p-4 flex gap-3">
               <MessageSquareWarning className="text-bad shrink-0" size={20} />
-              <div className="flex-1"><p className="font-semibold">Disputes the amount</p><p className="text-sm text-mute">{party.dispute}</p></div>
-              <button className="text-sm font-semibold text-bad no-print" onClick={() => { patchParty(party.id, { dispute: undefined }); setToast("Dispute marked resolved"); }}>Resolve</button>
+              <div className="flex-1"><p className="font-semibold">{tx("Disputes the amount")}</p><p className="text-sm text-mute">{party.dispute}</p></div>
+              <button className="text-sm font-semibold text-bad no-print" onClick={() => { patchParty(party.id, { dispute: undefined }); setToast("Dispute marked resolved"); }}>{tx("Resolve")}</button>
             </div>
           )}
         </div>
       )}
 
       <div className="no-print flex flex-wrap gap-2 mt-5">
-        <Button onClick={() => setPay(true)}><Wallet size={17} />{hi ? "पैसा आया" : "Record payment"}</Button>
+        <Button onClick={() => setPay(true)}><Wallet size={17} />{tx("Record payment")}</Button>
         {led && balance > 0.5 && <RemindButton ledger={led} />}
-        {party.phone && <a href={`tel:${party.phone.replace(/\D/g, "")}`} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-line bg-white font-semibold hover:bg-soft"><Phone size={17} />Call</a>}
-        <LinkButton href={`/app/bills/new?party=${party.id}`} variant="secondary"><Receipt size={17} />New bill</LinkButton>
-        <Button variant="secondary" onClick={() => setPromise(true)}><Handshake size={17} />Payment promise</Button>
-        <Button variant="secondary" onClick={() => setDispute(true)}><MessageSquareWarning size={17} />Note a dispute</Button>
-        <Button variant="ghost" onClick={() => { setTab("statement"); setTimeout(() => window.print(), 50); }}><Printer size={17} />Print statement</Button>
+        {party.phone && <a href={`tel:${party.phone.replace(/\D/g, "")}`} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-line bg-white font-semibold hover:bg-soft"><Phone size={17} />{tx("Call")}</a>}
+        <LinkButton href={`/app/bills/new?party=${party.id}`} variant="secondary"><Receipt size={17} />{tx("New bill")}</LinkButton>
+        <Button variant="secondary" onClick={() => setPromise(true)}><Handshake size={17} />{tx("Payment promise")}</Button>
+        <Button variant="secondary" onClick={() => setDispute(true)}><MessageSquareWarning size={17} />{tx("Note a dispute")}</Button>
+        <Button variant="ghost" onClick={() => { setTab("statement"); setTimeout(() => window.print(), 50); }}><Printer size={17} />{tx("Print statement")}</Button>
       </div>
 
       <div className="no-print mt-6 flex rounded-xl bg-white border border-line p-1 font-semibold text-sm w-fit">
-        <button onClick={() => setTab("statement")} className={cls("px-4 h-9 rounded-lg", tab === "statement" ? "bg-navy text-white" : "text-mute")}>Statement</button>
-        <button onClick={() => setTab("bills")} className={cls("px-4 h-9 rounded-lg", tab === "bills" ? "bg-navy text-white" : "text-mute")}>All bills and estimates</button>
+        <button onClick={() => setTab("statement")} className={cls("px-4 h-9 rounded-lg", tab === "statement" ? "bg-navy text-white" : "text-mute")}>{tx("Statement")}</button>
+        <button onClick={() => setTab("bills")} className={cls("px-4 h-9 rounded-lg", tab === "bills" ? "bg-navy text-white" : "text-mute")}>{tx("All bills and estimates")}</button>
       </div>
 
       {tab === "statement" ? (
         <Card className="mt-3 print-area overflow-hidden">
           <div className="hidden print:block p-5 border-b border-line">
             <p className="text-lg font-bold">{state.business.name}</p>
-            <p className="text-sm">Statement of account: {party.name} · as on {today.split("-").reverse().join("/")}</p>
+            <p className="text-sm">{tx("Statement of account:")} {party.name} · {tx("as on")} {today.split("-").reverse().join("/")}</p>
           </div>
           {statement.length ? (
             <div className="overflow-x-auto">
               <table className="w-full text-sm tnum">
-                <thead><tr className="bg-soft text-mute text-xs text-left"><th className="p-3 font-semibold">Date</th><th className="p-3 font-semibold">Details</th><th className="p-3 font-semibold text-right">Bill</th><th className="p-3 font-semibold text-right">Paid</th><th className="p-3 font-semibold text-right">Balance</th></tr></thead>
+                <thead><tr className="bg-soft text-mute text-xs text-left"><th className="p-3 font-semibold">{tx("Date")}</th><th className="p-3 font-semibold">{tx("Details")}</th><th className="p-3 font-semibold text-right">{tx("Bill")}</th><th className="p-3 font-semibold text-right">{tx("Paid")}</th><th className="p-3 font-semibold text-right">{tx("Balance")}</th></tr></thead>
                 <tbody>
                   {statement.map((r) => (
                     <tr key={r.kind + r.id} className="border-t border-line">
@@ -124,7 +124,7 @@ export default function PartyPage() {
                 </tbody>
               </table>
             </div>
-          ) : <Empty icon={<Receipt />} title="No bills yet" />}
+          ) : <Empty icon={<Receipt />} title={tx("No bills yet")} />}
         </Card>
       ) : (
         <Card className="mt-3">
@@ -137,25 +137,25 @@ export default function PartyPage() {
                     <Link href={`/app/bills/${b.id}`} className="p-4 flex items-center gap-3 hover:bg-soft">
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold">{b.number}</p>
-                        <p className="text-[13px] text-mute">{b.date.split("-").reverse().join("/")} · {b.type === "invoice" ? "Tax invoice" : "Estimate"}</p>
+                        <p className="text-[13px] text-mute">{b.date.split("-").reverse().join("/")} · {tx(b.type === "invoice" ? "Tax invoice" : "Estimate")}</p>
                       </div>
-                      {b.status === "cancelled" ? <Pill tone="gray">Cancelled</Pill> : b.type === "invoice" ? (open ? <Pill tone={open.overdueDays ? "bad" : "warn"}>{money0(open.due)} due</Pill> : <Pill tone="ok">Paid</Pill>) : <Pill tone="violet">{b.convertedTo ? "Won" : b.estStatus ?? "draft"}</Pill>}
+                      {b.status === "cancelled" ? <Pill tone="gray">{tx("Cancelled")}</Pill> : b.type === "invoice" ? (open ? <Pill tone={open.overdueDays ? "bad" : "warn"}>{money0(open.due)} due</Pill> : <Pill tone="ok">{tx("Paid")}</Pill>) : <Pill tone="violet">{b.convertedTo ? "Won" : b.estStatus ?? "draft"}</Pill>}
                       <p className="font-bold tnum whitespace-nowrap w-24 text-right">{money0(billTotals(b, state.business, state.parties).total)}</p>
                     </Link>
                   </li>
                 );
               })}
             </ul>
-          ) : <Empty icon={<Receipt />} title="No bills yet" />}
+          ) : <Empty icon={<Receipt />} title={tx("No bills yet")} />}
         </Card>
       )}
 
       {pay && <PaymentModal open onClose={() => setPay(false)} party={party} suggested={Math.max(balance, 0) || undefined} onSaved={(n) => setToast(`${money0(n)} saved`)} />}
       <PromiseModal open={promise} onClose={() => setPromise(false)} suggested={Math.max(balance, 0)} onSave={(p) => { patchParty(party.id, { promise: p }); setPromise(false); setToast("Promise saved. It shows on Home on the day."); }} />
-      <Modal open={dispute} onClose={() => setDispute(false)} title="What does the customer say?">
+      <Modal open={dispute} onClose={() => setDispute(false)} title={tx("What does the customer say?")}>
         <form onSubmit={(e) => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get("d") ?? "").trim(); if (v) { patchParty(party.id, { dispute: v }); setToast("Dispute noted"); } setDispute(false); }} className="space-y-4">
           <textarea name="d" id="dispute-text" className="field min-h-24" defaultValue={party.dispute} placeholder="e.g. Says 2 boxes were returned" autoFocus />
-          <Button className="w-full">Save</Button>
+          <Button className="w-full">{tx("Save")}</Button>
         </form>
       </Modal>
       <Toast msg={toast} onDone={() => setToast(null)} />
@@ -168,14 +168,14 @@ function PromiseModal({ open, onClose, suggested, onSave }: { open: boolean; onC
   const [date, setDate] = useState(addDays(todayISO(), 3));
   const [note, setNote] = useState("");
   return (
-    <Modal open={open} onClose={onClose} title="Customer promised to pay">
+    <Modal open={open} onClose={onClose} title={tx("Customer promised to pay")}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (Number(amount) > 0) onSave({ amount: Number(amount), date, note: note.trim() || undefined }); }}>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Amount (₹)"><input id="pr-amount" className="field tnum" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} /></Field>
-          <Field label="By date"><input id="pr-date" type="date" className="field" value={date} min={todayISO()} onChange={(e) => setDate(e.target.value)} /></Field>
+          <Field label={tx("Amount (₹)")}><input id="pr-amount" className="field tnum" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} /></Field>
+          <Field label={tx("By date")}><input id="pr-date" type="date" className="field" value={date} min={todayISO()} onChange={(e) => setDate(e.target.value)} /></Field>
         </div>
-        <Field label="Note (optional)"><input id="pr-note" className="field" value={note} placeholder="e.g. After the site payment comes" onChange={(e) => setNote(e.target.value)} /></Field>
-        <Button className="w-full">Save promise</Button>
+        <Field label={tx("Note (optional)")}><input id="pr-note" className="field" value={note} placeholder="e.g. After the site payment comes" onChange={(e) => setNote(e.target.value)} /></Field>
+        <Button className="w-full">{tx("Save promise")}</Button>
       </form>
     </Modal>
   );

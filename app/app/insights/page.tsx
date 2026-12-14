@@ -9,6 +9,7 @@ import { KIND_LABEL } from "@/lib/labels";
 import { addDays, daysBetween } from "@/lib/ledger";
 import { todayISO } from "@/lib/seed";
 import { useStore } from "@/lib/store";
+import { tx } from "@/lib/tx";
 
 export default function Insights() {
   const { state } = useStore();
@@ -97,18 +98,18 @@ export default function Insights() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Insights" sub="What is selling, which estimates you win or lose, and what customers ask for that you don't have." />
+      <PageHeader title={tx("Insights")} sub={tx("What is selling, which estimates you win or lose, and what customers ask for that you don't have.")} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <Stat label="Sales this week" value={money0(d.thisW)} sub={<span className={change >= 0 ? "text-ok font-semibold" : "text-bad font-semibold"}>{change >= 0 ? "▲" : "▼"} {Math.abs(change)}% vs last week</span>} tone="teal" icon={change >= 0 ? <TrendingUp size={16} /> : <TrendingDown size={16} />} />
-        <Stat label="Estimates won" value={`${winRate}%`} sub={`${d.est.won} won · ${d.est.lost} lost · ${d.est.open} open`} tone="ok" icon={<Trophy size={16} />} />
-        <Stat label="Value lost on estimates" value={money0(d.est.lostV)} sub={d.reasons[0] ? `Top reason: ${d.reasons[0][0]}` : "None lost"} tone="bad" icon={<ThumbsDown size={16} />} />
-        <Stat label="Recovered after reminders" value={money0(d.recovered)} sub="Paid within 7 days of a reminder" tone="violet" icon={<TrendingUp size={16} />} />
+        <Stat label={tx("Sales this week")} value={money0(d.thisW)} sub={<span className={change >= 0 ? "text-ok font-semibold" : "text-bad font-semibold"}>{change >= 0 ? "▲" : "▼"} {tx("{n}% vs last week", { n: Math.abs(change) })}</span>} tone="teal" icon={change >= 0 ? <TrendingUp size={16} /> : <TrendingDown size={16} />} />
+        <Stat label={tx("Estimates won")} value={`${winRate}%`} sub={tx("{w} won · {l} lost · {o} open", { w: d.est.won, l: d.est.lost, o: d.est.open })} tone="ok" icon={<Trophy size={16} />} />
+        <Stat label={tx("Value lost on estimates")} value={money0(d.est.lostV)} sub={d.reasons[0] ? `${tx("Top reason:")} ${tx(d.reasons[0][0])}` : tx("None lost")} tone="bad" icon={<ThumbsDown size={16} />} />
+        <Stat label={tx("Recovered after reminders")} value={money0(d.recovered)} sub={tx("Paid within 7 days of a reminder")} tone="violet" icon={<TrendingUp size={16} />} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-5">
         <Card className="p-5">
-          <p className="font-bold text-[17px]">Sales, last 8 weeks</p>
+          <p className="font-bold text-[17px]">{tx("Sales, last 8 weeks")}</p>
           <div className="mt-6 h-48 flex items-end gap-3">
             {d.weeks.map((w, i) => (
               <div key={w.start} className="flex-1 flex flex-col items-center justify-end h-full gap-1.5">
@@ -121,39 +122,39 @@ export default function Insights() {
         </Card>
 
         <Card className="p-5">
-          <p className="font-bold text-[17px]">Why estimates were lost</p>
+          <p className="font-bold text-[17px]">{tx("Why estimates were lost")}</p>
           {d.reasons.length ? (
             <ul className="mt-3 space-y-3">
               {d.reasons.map(([why, x]) => (
                 <li key={why}>
-                  <div className="flex justify-between text-sm"><span className="font-medium">{why}</span><span className="tnum font-semibold">{money0(x.v)} <span className="text-mute font-normal">· {x.n}</span></span></div>
+                  <div className="flex justify-between text-sm"><span className="font-medium">{tx(why)}</span><span className="tnum font-semibold">{money0(x.v)} <span className="text-mute font-normal">· {x.n}</span></span></div>
                   <div className="h-2 rounded-full bg-soft mt-1"><div className="h-full rounded-full bg-bad/70" style={{ width: `${(x.v / (d.est.lostV || 1)) * 100}%` }} /></div>
                 </li>
               ))}
             </ul>
-          ) : <p className="text-mute text-sm mt-3">No lost estimates yet. Mark estimates as lost with a reason to see this.</p>}
+          ) : <p className="text-mute text-sm mt-3">{tx("No lost estimates yet. Mark estimates as lost with a reason to see this.")}</p>}
           <div className="mt-5 pt-4 border-t border-line grid grid-cols-3 text-center text-sm">
-            <div><p className="text-mute">Quoted</p><p className="font-bold tnum">{money0(d.est.v)}</p></div>
-            <div><p className="text-mute">Won</p><p className="font-bold tnum text-ok">{money0(d.est.wonV)}</p></div>
-            <div><p className="text-mute">Lost</p><p className="font-bold tnum text-bad">{money0(d.est.lostV)}</p></div>
+            <div><p className="text-mute">{tx("Quoted")}</p><p className="font-bold tnum">{money0(d.est.v)}</p></div>
+            <div><p className="text-mute">{tx("Won")}</p><p className="font-bold tnum text-ok">{money0(d.est.wonV)}</p></div>
+            <div><p className="text-mute">{tx("Lost")}</p><p className="font-bold tnum text-bad">{money0(d.est.lostV)}</p></div>
           </div>
         </Card>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card className="p-5">
-          <p className="font-bold text-[17px]">Top items</p>
+          <p className="font-bold text-[17px]">{tx("Top items")}</p>
           <ul className="mt-4 space-y-3">
             {d.items.map((x) => (
               <li key={x.name}>
-                <div className="flex justify-between gap-3 text-sm"><span className="truncate">{x.name} <span className="text-mute">· {x.qty} sold</span></span><span className="tnum font-semibold whitespace-nowrap">{money0(x.v)}</span></div>
+                <div className="flex justify-between gap-3 text-sm"><span className="truncate">{x.name} <span className="text-mute">· {tx("{n} sold", { n: x.qty })}</span></span><span className="tnum font-semibold whitespace-nowrap">{money0(x.v)}</span></div>
                 <div className="h-2 rounded-full bg-soft mt-1"><div className="h-full rounded-full bg-teal" style={{ width: `${(x.v / itemMax) * 100}%` }} /></div>
               </li>
             ))}
           </ul>
         </Card>
         <Card className="p-5">
-          <p className="font-bold text-[17px]">Top brands</p>
+          <p className="font-bold text-[17px]">{tx("Top brands")}</p>
           <ul className="mt-4 space-y-3">
             {d.brands.map(([b, v]) => (
               <li key={b}>
@@ -167,21 +168,21 @@ export default function Insights() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card className="p-5">
-          <p className="font-bold text-[17px]">Best customers</p>
+          <p className="font-bold text-[17px]">{tx("Best customers")}</p>
           <ul className="mt-2">
             {d.cust.map(({ p, v }, i) => (
               <li key={p.id}>
                 <Link href={`/app/parties/${p.id}`} className="flex items-center gap-3 py-2.5 rounded-xl hover:bg-soft px-2 -mx-2">
                   <span className="w-5 text-sm font-bold text-mute">{i + 1}</span>
                   <Avatar name={p.name} size={36} />
-                  <div className="flex-1 min-w-0"><p className="font-semibold truncate">{p.name}</p><p className="text-xs text-mute">{KIND_LABEL[p.kind ?? "retail"]}{p.city ? ` · ${p.city}` : ""}</p></div>
+                  <div className="flex-1 min-w-0"><p className="font-semibold truncate">{p.name}</p><p className="text-xs text-mute">{tx(KIND_LABEL[p.kind ?? "retail"])}{p.city ? ` · ${p.city}` : ""}</p></div>
                   <span className="tnum font-semibold">{money0(v)}</span>
                 </Link>
               </li>
             ))}
           </ul>
           <div className="mt-4 pt-4 border-t border-line">
-            <p className="text-sm font-semibold text-mute mb-2">Sales by customer type</p>
+            <p className="text-sm font-semibold text-mute mb-2">{tx("Sales by customer type")}</p>
             <div className="h-3 rounded-full overflow-hidden flex bg-soft">
               {d.kinds.map(([k, v], i) => <div key={k} className={["bg-teal", "bg-violet", "bg-warn", "bg-navy", "bg-ok", "bg-bad"][i % 6]} style={{ width: `${(v / kindTotal) * 100}%` }} title={`${KIND_LABEL[k as keyof typeof KIND_LABEL] ?? k}: ${money0(v)}`} />)}
             </div>
@@ -192,8 +193,8 @@ export default function Insights() {
         </Card>
 
         <Card className="p-5">
-          <div className="flex items-center gap-2"><PackageSearch size={18} className="text-warn" /><p className="font-bold text-[17px]">Asked for, but you didn&apos;t have it</p></div>
-          <p className="text-sm text-mute mt-1">From scanned parchis: lines that matched nothing, and items that were out of stock. Stock these to stop losing sales.</p>
+          <div className="flex items-center gap-2"><PackageSearch size={18} className="text-warn" /><p className="font-bold text-[17px]">{tx("Asked for, but you didn't have it")}</p></div>
+          <p className="text-sm text-mute mt-1">{tx("From scanned parchis: lines that matched nothing, and items that were out of stock. Stock these to stop losing sales.")}</p>
           {d.asked.length ? (
             <ul className="mt-3 divide-y divide-line">
               {d.asked.map((x) => (
@@ -204,7 +205,7 @@ export default function Insights() {
                 </li>
               ))}
             </ul>
-          ) : <p className="text-mute text-sm mt-4 flex items-center gap-2"><HelpCircle size={16} />Nothing yet. This fills up as you scan parchis.</p>}
+          ) : <p className="text-mute text-sm mt-4 flex items-center gap-2"><HelpCircle size={16} />{tx("Nothing yet. This fills up as you scan parchis.")}</p>}
         </Card>
       </div>
     </div>

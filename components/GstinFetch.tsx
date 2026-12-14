@@ -4,6 +4,7 @@ import { useState } from "react";
 import { BadgeCheck, LoaderCircle, Search } from "lucide-react";
 import { Button } from "./ui";
 import { lookupGstin, type GstinInfo } from "@/lib/zoho-client";
+import { tx } from "@/lib/tx";
 
 /** "Fetch details" button for a GSTIN field, plus a summary card of what the lookup returned. */
 export function GstinFetch({ gstin, onResult }: { gstin: string; onResult(info: GstinInfo): void }) {
@@ -16,7 +17,7 @@ export function GstinFetch({ gstin, onResult }: { gstin: string; onResult(info: 
         setBusy(true); setErr("");
         try { const i = await lookupGstin(gstin); setInfo(i); onResult(i); } catch (e) { setErr((e as Error).message); setInfo(null); }
         setBusy(false);
-      }}>{busy ? <LoaderCircle size={16} className="animate-spin" /> : <Search size={16} />}Fetch business details</Button>
+      }}>{busy ? <LoaderCircle size={16} className="animate-spin" /> : <Search size={16} />}{tx("Fetch business details")}</Button>
       {err && <p className="text-bad text-sm mt-2" role="alert">{err}</p>}
       {info && (
         <div className="mt-3 rounded-xl border border-ok/30 bg-ok-50 p-3 text-sm">

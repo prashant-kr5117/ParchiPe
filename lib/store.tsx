@@ -6,6 +6,7 @@ import { buildReviewDoc, seedState, todayISO, upgradeState } from "./seed";
 import { similarity } from "./match";
 import { matchLine } from "./match";
 import { can, type Role } from "./roles";
+import { setTxLang } from "./tx";
 import type { Bill, BillLine, BillType, Business, Doc, DocLine, EstStatus, Item, Lang, Member, Party, Payment, PayMode, Reminder, SampleId, State, Unit, ZohoSync } from "./types";
 
 /** Money taken when the bill is made. */
@@ -175,6 +176,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setState((s) => ({ ...s, docs: s.docs.map((d) => (d.id === docId ? f(d, s) : d)) }));
   }, []);
 
+  setTxLang(state.lang); // screens read the language while rendering
   const api = useMemo<Api>(() => readOnlyGuard(cloud.role, {
     state, ready, cloud,
 

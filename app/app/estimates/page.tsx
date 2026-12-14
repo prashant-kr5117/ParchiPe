@@ -9,6 +9,7 @@ import { billTotals, money, money0 } from "@/lib/gst";
 import { useStore } from "@/lib/store";
 import { syncEstimate, usePlan, useZohoStatus, zohoLabel } from "@/lib/zoho-client";
 import { UpgradeNote } from "@/components/UpgradeNote";
+import { tx } from "@/lib/tx";
 
 type Filter = "all" | "open" | "converted" | "lost" | "unsynced";
 
@@ -63,52 +64,52 @@ export default function Estimates() {
 
   return (
     <div>
-      <PageHeader title="Estimates" sub="Every estimate made from a scanned parchi or by hand, with its Zoho Books sync status."
+      <PageHeader title={tx("Estimates")} sub={tx("Every estimate made from a scanned parchi or by hand, with its Zoho Books sync status.")}
         actions={<>
           <Button variant="secondary" onClick={() => download("estimates.csv", toCSV([
             ["Number", "Date", "Customer", "GSTIN", "Taxable", "Total", "Status", "Lost reason", "Zoho"],
             ...rows.map(({ b, t, party }) => [b.number, b.date, party?.name, party?.gstin, t.taxable, t.total, b.convertedTo ? "Won" : b.estStatus ?? "draft", b.lostReason ?? "", zohoLabel(b.zoho).text]),
-          ]), "text/csv")}><Download size={16} />Export</Button>
-          {zohoOk ? <Button variant="secondary" disabled={!unsynced.length || busy.length > 0} onClick={() => sync(unsynced)}><RefreshCw size={16} />Sync all to Zoho ({unsynced.length})</Button> : <UpgradeNote feature="zoho" compact />}
-          <LinkButton href="/app/capture"><ScanLine size={16} />Scan parchi</LinkButton>
+          ]), "text/csv")}><Download size={16} />{tx("Export")}</Button>
+          {zohoOk ? <Button variant="secondary" disabled={!unsynced.length || busy.length > 0} onClick={() => sync(unsynced)}><RefreshCw size={16} />{tx("Sync all to Zoho ({n})", { n: unsynced.length })}</Button> : <UpgradeNote feature="zoho" compact />}
+          <LinkButton href="/app/capture"><ScanLine size={16} />{tx("Scan parchi")}</LinkButton>
         </>} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Stat label="Estimates this month" value={String(stats.count)} sub={money0(stats.value)} tone="teal" icon={<ClipboardList size={18} />} />
-        <Stat label="Open (not yet pakka)" value={money0(stats.open)} sub={`${stats.openCount} estimates`} tone="warn" icon={<IndianRupee size={18} />} />
-        <Stat label="Won (made pakka)" value={`${stats.conv}%`} sub="Of all estimates" tone="ok" icon={<CheckCircle2 size={18} />} />
-        <Stat label="Synced to Zoho Books" value={`${stats.synced} / ${all.length}`} sub={!zohoOk ? "Professional plan feature" : status?.connected ? `Org: ${status.orgName}` : "Demo sync until Zoho is connected"} tone="navy" icon={<RefreshCw size={18} />} />
+        <Stat label={tx("Estimates this month")} value={String(stats.count)} sub={money0(stats.value)} tone="teal" icon={<ClipboardList size={18} />} />
+        <Stat label={tx("Open (not yet pakka)")} value={money0(stats.open)} sub={tx("{n} estimates", { n: stats.openCount })} tone="warn" icon={<IndianRupee size={18} />} />
+        <Stat label={tx("Won (made pakka)")} value={`${stats.conv}%`} sub={tx("Of all estimates")} tone="ok" icon={<CheckCircle2 size={18} />} />
+        <Stat label={tx("Synced to Zoho Books")} value={`${stats.synced} / ${all.length}`} sub={!zohoOk ? tx("Professional plan feature") : status?.connected ? `${tx("Organization:")} ${status.orgName}` : tx("Demo sync until Zoho is connected")} tone="navy" icon={<RefreshCw size={18} />} />
       </div>
 
       <Card className="mt-5">
         <div className="p-4 flex flex-wrap gap-3 border-b border-line">
           <div className="flex rounded-[10px] border border-line overflow-hidden text-sm font-semibold">
             {([["all", "All"], ["open", "Open"], ["converted", "Won"], ["lost", "Lost"], ["unsynced", "Not in Zoho"]] as [Filter, string][]).map(([v, l]) => (
-              <button key={v} onClick={() => setFilter(v)} className={cls("px-4 h-10", filter === v ? "bg-navy text-white" : "hover:bg-soft")}>{l}</button>
+              <button key={v} onClick={() => setFilter(v)} className={cls("px-4 h-10", filter === v ? "bg-navy text-white" : "hover:bg-soft")}>{tx(l)}</button>
             ))}
           </div>
           <div className="relative flex-1 min-w-[200px] max-w-sm">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
-            <input id="est-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search number or customer" className="field pl-9" />
+            <input id="est-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx("Search number or customer")} className="field pl-9" />
           </div>
         </div>
         {rows.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-sm tnum min-w-[820px]">
               <thead className="text-mute text-xs bg-soft"><tr>
-                <th className="text-left p-3 font-semibold">Estimate</th><th className="text-left p-3 font-semibold">Customer</th>
-                <th className="text-left p-3 font-semibold">Source</th><th className="text-right p-3 font-semibold">Amount</th>
-                <th className="text-left p-3 font-semibold">Status</th><th className="text-left p-3 font-semibold">Zoho Books</th><th className="w-28" /></tr></thead>
+                <th className="text-left p-3 font-semibold">{tx("Estimate")}</th><th className="text-left p-3 font-semibold">{tx("Customer")}</th>
+                <th className="text-left p-3 font-semibold">{tx("Source")}</th><th className="text-right p-3 font-semibold">{tx("Amount")}</th>
+                <th className="text-left p-3 font-semibold">{tx("Status")}</th><th className="text-left p-3 font-semibold">{tx("Zoho Books")}</th><th className="w-28" /></tr></thead>
               <tbody>
                 {rows.map(({ b, t, party }) => {
                   const z = zohoLabel(b.zoho);
                   return (
                     <tr key={b.id} className="border-t border-line hover:bg-soft">
                       <td className="p-3"><Link href={`/app/bills/${b.id}`} className="font-semibold hover:underline">{b.number}</Link><p className="text-xs text-mute">{b.date}</p></td>
-                      <td className="p-3">{party?.name}<p className="text-xs text-mute">{party?.gstin ?? "No GSTIN"}</p></td>
-                      <td className="p-3 text-mute">{b.docId ? "Scanned parchi" : "Typed"}</td>
+                      <td className="p-3">{party?.name}<p className="text-xs text-mute">{party?.gstin ?? tx("No GSTIN")}</p></td>
+                      <td className="p-3 text-mute">{tx(b.docId ? "Scanned parchi" : "Typed")}</td>
                       <td className="p-3 text-right font-semibold whitespace-nowrap">{money(t.total)}</td>
-                      <td className="p-3">{b.convertedTo ? <Pill tone="ok">Won · invoiced</Pill> : b.estStatus === "lost" ? <Pill tone="bad">Lost</Pill> : b.estStatus === "accepted" ? <Pill tone="ok">Accepted</Pill> : b.estStatus === "sent" ? <Pill tone="violet">Sent</Pill> : <Pill tone="gray">Draft</Pill>}{b.estStatus === "lost" && b.lostReason && <p className="text-xs text-mute mt-1">{b.lostReason}</p>}</td>
+                      <td className="p-3">{b.convertedTo ? <Pill tone="ok">{tx("Won · invoiced")}</Pill> : b.estStatus === "lost" ? <Pill tone="bad">{tx("Lost")}</Pill> : b.estStatus === "accepted" ? <Pill tone="ok">{tx("Accepted")}</Pill> : b.estStatus === "sent" ? <Pill tone="violet">{tx("Sent")}</Pill> : <Pill tone="gray">{tx("Draft")}</Pill>}{b.estStatus === "lost" && b.lostReason && <p className="text-xs text-mute mt-1">{tx(b.lostReason ?? "")}</p>}</td>
                       <td className="p-3"><Pill tone={z.tone}>{z.text}</Pill>{b.zoho?.status === "error" && <p className="text-xs text-bad mt-1">{b.zoho.error}</p>}</td>
                       <td className="p-2 text-right">
                         {zohoOk && <Button variant="secondary" className="min-h-9 px-3 text-sm" disabled={busy.includes(b.id)} onClick={() => sync([b.id])}>
@@ -121,7 +122,7 @@ export default function Estimates() {
               </tbody>
             </table>
           </div>
-        ) : <Empty icon={<ClipboardList />} title="No estimates here" sub="Scan a parchi to make your first estimate." />}
+        ) : <Empty icon={<ClipboardList />} title={tx("No estimates here")} sub={tx("Scan a parchi to make your first estimate.")} />}
       </Card>
       <Toast msg={toast} onDone={() => setToast(null)} />
     </div>

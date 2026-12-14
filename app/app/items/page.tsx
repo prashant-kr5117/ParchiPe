@@ -8,6 +8,7 @@ import { ITEM_HEAD, download, itemsCSV, parseCSV } from "@/lib/export";
 import { money } from "@/lib/gst";
 import { uid, useStore } from "@/lib/store";
 import type { Item, Unit } from "@/lib/types";
+import { tx } from "@/lib/tx";
 
 const UNITS: Unit[] = ["PCS", "BOX", "KG", "BAG", "LTR", "PKT", "DOZ", "TON", "MTR", "FT", "SET", "ROLL"];
 
@@ -53,25 +54,25 @@ function Items() {
 
   return (
     <div>
-      <PageHeader title="Items" sub={`${state.items.length} items · ${brands.length} brands. When you fix a match while checking a parchi, the written name is remembered here.`}
+      <PageHeader title={tx("Items")} sub={tx("{n} items · {b} brands. When you fix a match while checking a parchi, the written name is remembered here.", { n: state.items.length, b: brands.length })}
         actions={<>
-          <Button variant="secondary" onClick={() => fileRef.current?.click()}><Upload size={16} />Import Excel (CSV)</Button>
-          <Button variant="secondary" onClick={() => download("parchipe-items.csv", itemsCSV(state.items), "text/csv")}><Download size={16} />Export</Button>
-          <Button onClick={() => setEdit({ id: uid("it"), name: "", sku: "", hsn: "", unit: "PCS", rate: 0, gst: 5, aliases: [] })}><Plus size={16} />Add item</Button>
+          <Button variant="secondary" onClick={() => fileRef.current?.click()}><Upload size={16} />{tx("Import Excel (CSV)")}</Button>
+          <Button variant="secondary" onClick={() => download("parchipe-items.csv", itemsCSV(state.items), "text/csv")}><Download size={16} />{tx("Export")}</Button>
+          <Button onClick={() => setEdit({ id: uid("it"), name: "", sku: "", hsn: "", unit: "PCS", rate: 0, gst: 5, aliases: [] })}><Plus size={16} />{tx("Add item")}</Button>
         </>} />
       <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => onImport(e.target.files?.[0])} />
       <Card>
         <div className="p-4 border-b border-line flex flex-wrap gap-3 items-center">
           <div className="relative flex-1 min-w-[200px] max-w-sm">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
-            <input id="items-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, Hindi name, SKU, HSN" className="field pl-9" />
+            <input id="items-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx("Search name, Hindi name, SKU, HSN")} className="field pl-9" />
           </div>
-          <p className="text-xs text-mute">Import columns: {ITEM_HEAD.join(", ")}</p>
+          <p className="text-xs text-mute">{tx("Import columns:")} {ITEM_HEAD.join(", ")}</p>
         </div>
         <div className="px-4 pt-3 pb-1">
           <Chips value={filter} onChange={setFilter} options={[
             { v: "all", label: "All" },
-            { v: "low", label: `Low stock ${lowCount}` },
+            { v: "low", label: `${tx("Low stock")} ${lowCount}` },
             { v: "learned", label: "With remembered names" },
             ...brands.map((b) => ({ v: b, label: b })),
           ]} />
@@ -80,30 +81,30 @@ function Items() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm tnum min-w-[760px]">
               <thead className="text-mute text-xs bg-soft"><tr>
-                <th className="text-left p-3 font-semibold">Item</th><th className="text-left p-3 font-semibold">SKU</th><th className="text-right p-3 font-semibold">Stock</th><th className="text-left p-3 font-semibold">HSN</th>
-                <th className="text-left p-3 font-semibold">Unit</th><th className="text-right p-3 font-semibold">Rate</th><th className="text-right p-3 font-semibold">GST</th>
-                <th className="text-left p-3 font-semibold">Names customers write</th><th className="w-24" /></tr></thead>
+                <th className="text-left p-3 font-semibold">{tx("Item")}</th><th className="text-left p-3 font-semibold">{tx("SKU")}</th><th className="text-right p-3 font-semibold">{tx("Stock")}</th><th className="text-left p-3 font-semibold">{tx("HSN")}</th>
+                <th className="text-left p-3 font-semibold">{tx("Unit")}</th><th className="text-right p-3 font-semibold">{tx("Rate")}</th><th className="text-right p-3 font-semibold">{tx("GST")}</th>
+                <th className="text-left p-3 font-semibold">{tx("Names customers write")}</th><th className="w-24" /></tr></thead>
               <tbody>
                 {rows.map((i) => (
                   <tr key={i.id} className="border-t border-line hover:bg-soft align-top">
                     <td className="p-3"><p className="font-semibold">{i.name}</p>{i.nameHi && <p className="text-mute">{i.nameHi}</p>}{i.brand && <Pill tone="gray">{i.brand}</Pill>}</td>
                     <td className="p-3 whitespace-nowrap">{i.sku}</td>
-                    <td className={cls("p-3 text-right whitespace-nowrap font-semibold", i.stock !== undefined && i.stock <= (i.lowStock ?? 0) && "text-bad")}>{i.stock ?? "—"}{i.stock !== undefined && i.stock <= (i.lowStock ?? 0) && <p className="text-[11px] font-medium">low</p>}</td>
+                    <td className={cls("p-3 text-right whitespace-nowrap font-semibold", i.stock !== undefined && i.stock <= (i.lowStock ?? 0) && "text-bad")}>{i.stock ?? "—"}{i.stock !== undefined && i.stock <= (i.lowStock ?? 0) && <p className="text-[11px] font-medium">{tx("low")}</p>}</td>
                     <td className="p-3">{i.hsn}</td>
                     <td className="p-3">{i.unit}</td>
                     <td className="p-3 text-right whitespace-nowrap">{money(i.rate)}</td>
                     <td className="p-3 text-right">{i.gst}%</td>
                     <td className="p-3">{i.aliases.length ? <div className="flex flex-wrap gap-1">{i.aliases.map((a) => <span key={a} className="font-hand text-[15px] bg-paper border border-line rounded-md px-1.5">{a}</span>)}</div> : <span className="text-mute">—</span>}</td>
                     <td className="p-2 whitespace-nowrap text-right">
-                      <button onClick={() => setEdit(i)} className="size-9 inline-grid place-items-center rounded-lg text-mute hover:text-ink hover:bg-white" aria-label={`Edit ${i.name}`}><Pencil size={16} /></button>
-                      <button onClick={() => { if (window.confirm(`Delete ${i.name}?`)) deleteItem(i.id); }} className="size-9 inline-grid place-items-center rounded-lg text-mute hover:text-bad hover:bg-white" aria-label={`Delete ${i.name}`}><Trash2 size={16} /></button>
+                      <button onClick={() => setEdit(i)} className="size-9 inline-grid place-items-center rounded-lg text-mute hover:text-ink hover:bg-white" aria-label={`${tx("Edit")} ${i.name}`}><Pencil size={16} /></button>
+                      <button onClick={() => { if (window.confirm(tx("Delete {name}?", { name: i.name }))) deleteItem(i.id); }} className="size-9 inline-grid place-items-center rounded-lg text-mute hover:text-bad hover:bg-white" aria-label={`Delete ${i.name}`}><Trash2 size={16} /></button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : <Empty icon={<Package />} title="No items found" sub="Add an item or import your list from Excel." />}
+        ) : <Empty icon={<Package />} title={tx("No items found")} sub={tx("Add an item or import your list from Excel.")} />}
       </Card>
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit && state.items.some((i) => i.id === edit.id) ? "Edit item" : "Add item"}>
         {edit && <ItemForm key={edit.id} item={edit} onSave={(it) => { upsertItem(it); setEdit(null); setToast("Item saved"); }} />}
@@ -123,17 +124,17 @@ function ItemForm({ item, onSave }: { item: Item; onSave(i: Item): void }) {
       if (f.hsn && !/^\d{4,8}$/.test(f.hsn)) return setErr("HSN should be 4 to 8 digits.");
       onSave({ ...f, name: f.name.trim(), sku: f.sku.trim().toUpperCase() });
     }}>
-      <Field label="Item name (English)"><input id="it-name" className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus /></Field>
-      <Field label="Hindi name"><input id="it-hi" className="field" value={f.nameHi ?? ""} onChange={(e) => setF({ ...f, nameHi: e.target.value })} /></Field>
+      <Field label={tx("Item name (English)")}><input id="it-name" className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus /></Field>
+      <Field label={tx("Hindi name")}><input id="it-hi" className="field" value={f.nameHi ?? ""} onChange={(e) => setF({ ...f, nameHi: e.target.value })} /></Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Brand"><input id="it-brand" className="field" value={f.brand ?? ""} onChange={(e) => setF({ ...f, brand: e.target.value || undefined })} /></Field>
-        <Field label="Stock in hand" hint="Leave empty to not track"><input id="it-stock" className="field" inputMode="numeric" value={f.stock ?? ""} onChange={(e) => setF({ ...f, stock: e.target.value === "" ? undefined : Number(e.target.value.replace(/[^\d-]/g, "")) })} /></Field>
-        <Field label="SKU / model code"><input id="it-sku" className="field" value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} /></Field>
-        <Field label="Barcode"><input id="it-bar" className="field" inputMode="numeric" value={f.barcode ?? ""} onChange={(e) => setF({ ...f, barcode: e.target.value })} /></Field>
-        <Field label="HSN"><input id="it-hsn" className="field" inputMode="numeric" value={f.hsn} onChange={(e) => setF({ ...f, hsn: e.target.value })} /></Field>
-        <Field label="Unit"><select id="it-unit" className="field" value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value as Unit })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select></Field>
-        <Field label="Rate ₹ (before GST)"><input id="it-rate" type="number" step="any" className="field" value={f.rate} onChange={(e) => setF({ ...f, rate: Number(e.target.value) })} /></Field>
-        <Field label="GST %" hint="Check current rates"><select id="it-gst" className="field" value={f.gst} onChange={(e) => setF({ ...f, gst: Number(e.target.value) })}>{[0, 5, 18, 40].map((g) => <option key={g} value={g}>{g}%</option>)}</select></Field>
+        <Field label={tx("Brand")}><input id="it-brand" className="field" value={f.brand ?? ""} onChange={(e) => setF({ ...f, brand: e.target.value || undefined })} /></Field>
+        <Field label={tx("Stock in hand")} hint={tx("Leave empty to not track")}><input id="it-stock" className="field" inputMode="numeric" value={f.stock ?? ""} onChange={(e) => setF({ ...f, stock: e.target.value === "" ? undefined : Number(e.target.value.replace(/[^\d-]/g, "")) })} /></Field>
+        <Field label={tx("SKU / model code")}><input id="it-sku" className="field" value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} /></Field>
+        <Field label={tx("Barcode")}><input id="it-bar" className="field" inputMode="numeric" value={f.barcode ?? ""} onChange={(e) => setF({ ...f, barcode: e.target.value })} /></Field>
+        <Field label={tx("HSN")}><input id="it-hsn" className="field" inputMode="numeric" value={f.hsn} onChange={(e) => setF({ ...f, hsn: e.target.value })} /></Field>
+        <Field label={tx("Unit")}><select id="it-unit" className="field" value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value as Unit })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select></Field>
+        <Field label={tx("Rate ₹ (before GST)")}><input id="it-rate" type="number" step="any" className="field" value={f.rate} onChange={(e) => setF({ ...f, rate: Number(e.target.value) })} /></Field>
+        <Field label={tx("GST %")} hint={tx("Check current rates")}><select id="it-gst" className="field" value={f.gst} onChange={(e) => setF({ ...f, gst: Number(e.target.value) })}>{[0, 5, 18, 40].map((g) => <option key={g} value={g}>{g}%</option>)}</select></Field>
       </div>
       <AliasAdder onAdd={(a) => !f.aliases.includes(a) && setF({ ...f, aliases: [...f.aliases, a] })} />
       {f.aliases.length > 0 && (
@@ -149,7 +150,7 @@ function ItemForm({ item, onSave }: { item: Item; onSave(i: Item): void }) {
         </div>
       )}
       {err && <p className="text-bad text-sm" role="alert">{err}</p>}
-      <Button className="w-full">Save item</Button>
+      <Button className="w-full">{tx("Save item")}</Button>
     </form>
   );
 }
@@ -157,10 +158,10 @@ function ItemForm({ item, onSave }: { item: Item; onSave(i: Item): void }) {
 function AliasAdder({ onAdd }: { onAdd(a: string): void }) {
   const [v, setV] = useState("");
   return (
-    <Field label="Other names for this item" hint="How customers or staff write it, e.g. पिलर कॉक, piller cock. Used to match parchi lines.">
+    <Field label={tx("Other names for this item")} hint={tx("How customers or staff write it, e.g. पिलर कॉक, piller cock. Used to match parchi lines.")}>
       <div className="flex gap-2">
         <input id="it-alias" className="field" value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (v.trim()) { onAdd(v.trim()); setV(""); } } }} />
-        <Button type="button" variant="secondary" onClick={() => { if (v.trim()) { onAdd(v.trim()); setV(""); } }}>Add</Button>
+        <Button type="button" variant="secondary" onClick={() => { if (v.trim()) { onAdd(v.trim()); setV(""); } }}>{tx("Add")}</Button>
       </div>
     </Field>
   );
