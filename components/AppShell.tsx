@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  BarChart3, Bell, BookOpen, Lightbulb, ClipboardList, FileText, Home, LoaderCircle, LogOut, MoreHorizontal, Package, Plug, Plus, Receipt, ScanLine, Search, Settings, Users, X,
+  BarChart3, Bell, BookOpen, Eye, Lightbulb, Lock, ShieldCheck, ClipboardList, FileText, Home, LoaderCircle, LogOut, MoreHorizontal, Package, Plug, Plus, Receipt, ScanLine, Search, Settings, Users, X,
 } from "lucide-react";
 import { Logo } from "./Logo";
 import { Avatar, cls } from "./ui";
@@ -13,6 +13,7 @@ import { useStore } from "@/lib/store";
 import { t, type Key } from "@/lib/i18n";
 import { ledgers } from "@/lib/ledger";
 import { todayISO } from "@/lib/seed";
+import { can, pageAllowed } from "@/lib/roles";
 
 type Link_ = { href: string; key: Key; icon: typeof Home; badge?: "review" | "udhaar" };
 
@@ -34,6 +35,7 @@ const NAV: { group: Key; links: Link_[] }[] = [
     { href: "/app/insights", key: "insights", icon: Lightbulb },
     { href: "/app/integrations", key: "integrations", icon: Plug },
     { href: "/app/settings", key: "settings", icon: Settings },
+    { href: "/app/security", key: "security", icon: ShieldCheck },
   ] },
 ];
 
@@ -45,7 +47,7 @@ const TABS: { href: string; key: Key; icon: typeof Home }[] = [
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { state, ready, setLang, cloud, logout } = useStore();
+  const { state, ready, setLang, cloud, logout, tryRole } = useStore();
   const path = usePathname();
   const router = useRouter();
   const [more, setMore] = useState(false);
@@ -71,7 +73,24 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isActive = (href: string) => (href === "/app" ? path === "/app" : path.startsWith(href));
   const badge = (b?: Link_["badge"]) => (b === "review" ? reviewCount : b === "udhaar" ? overdue : 0);
   const saved = cloud.on ? ({ idle: "Saved online", saving: "Saving…", saved: "Saved online", error: "Not saved: check internet" })[cloud.status] : "Saved on this device";
-  const owner = state.members[0]?.name ?? "Owner";
+  const owner = cloud.name ?? state.members.find((m) => m.role === cloud.role)?.name ?? state.members[0]?.name ?? "Owner";
+  const role = cloud.role;
+  const writer = can(role, "edit");
+  const allowedHere = pageAllowed(role, path);
+
+  // sign out by itself after no use (Security → Sign out when not in use)
+  const lockMins = state.business.autoLockMins ?? 0;
+  useEffect(() => {
+    if (!lockMins) return;
+    let last = Date.now();
+    const touch = () => { last = Date.now(); };
+    const evs = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+    evs.forEach((e) => window.addEventListener(e, touch, { passive: true }));
+    const t = setInterval(async () => {
+      if (Date.now() - last > lockMins * 60_000) { clearInterval(t); await logout(); router.push("/login?idle=1"); }
+    }, 30_000);
+    return () => { clearInterval(t); evs.forEach((e) => window.removeEventListener(e, touch)); };
+  }, [lockMins, logout, router]);
 
   const searchBox = (
     <div className="relative w-full">
@@ -100,7 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navList = (onPick?: () => void) => NAV.map((g) => (
     <div key={g.group} className="mt-4 first:mt-3">
       <p className="px-3 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-mute/70">{t(lang, g.group)}</p>
-      {g.links.map((l) => {
+      {g.links.filter((l) => pageAllowed(role, l.href)).map((l) => {
         const n = badge(l.badge);
         return (
           <Link key={l.href} href={l.href} onClick={onPick}
@@ -119,7 +138,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* desktop sidebar */}
       <aside className="hidden lg:flex flex-col fixed inset-y-0 left-0 w-[260px] bg-white border-r border-line no-print">
         <div className="px-5 h-16 flex items-center"><Link href="/app"><Logo /></Link></div>
-        <div className="px-3">
+        <div className={cls("px-3", !writer && "hidden")}>
           <Link href="/app/capture" className="flex items-center justify-center gap-2 h-11 rounded-xl bg-teal text-white font-semibold hover:bg-teal-dark shadow-[0_1px_2px_rgb(14_147_132/0.3)]"><ScanLine size={18} />{t(lang, "capture")}</Link>
         </div>
         <nav className="flex-1 overflow-y-auto px-3 pb-4">{navList()}</nav>
@@ -128,7 +147,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Avatar name={owner} size={36} />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold truncate">{state.business.name}</p>
-              <p className="text-xs text-mute truncate">{planById(state.business.plan).name} plan · {saved}</p>
+              <p className="text-xs text-mute truncate">{role !== "Owner" ? `${role} · ` : ""}{planById(state.business.plan).name} plan · {saved}</p>
             </div>
           </div>
         </Link>
@@ -149,7 +168,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Bell size={20} />
               {reviewCount > 0 && <span className="absolute top-1 right-1 size-[18px] rounded-full bg-bad text-white text-[10px] font-bold grid place-items-center ring-2 ring-white">{reviewCount}</span>}
             </Link>
-            <Link href="/app/bills/new" className="hidden md:inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border border-line font-semibold text-sm hover:bg-soft"><Plus size={16} />{t(lang, "newBill")}</Link>
+            <Link href="/app/bills/new" className={cls("hidden items-center gap-1.5 h-10 px-3.5 rounded-xl border border-line font-semibold text-sm hover:bg-soft", writer && "md:inline-flex")}><Plus size={16} />{t(lang, "newBill")}</Link>
             <button onClick={async () => { await logout(); router.push("/"); }} title="Log out" className="hidden lg:grid size-10 place-items-center rounded-xl hover:bg-soft text-mute" aria-label="Log out"><LogOut size={19} /></button>
           </div>
           {searching && (
@@ -161,14 +180,30 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <main className="px-4 sm:px-6 lg:px-8 py-5 sm:py-7 pb-28 lg:pb-12 max-w-[1280px] mx-auto">
-          {ready ? <div className="fade-up" key={path}>{children}</div> : <div className="grid place-items-center py-32 text-mute"><LoaderCircle className="animate-spin" /></div>}
+          {ready && !cloud.on && role !== "Owner" && (
+            <div className="mb-4 rounded-xl bg-navy text-white px-4 py-2.5 text-sm flex items-center gap-3 no-print">
+              <Eye size={16} /><span className="flex-1">Demo: you are seeing the app as <b>{role}</b>.</span>
+              <button onClick={() => tryRole("Owner")} className="font-semibold underline">Back to owner</button>
+            </div>
+          )}
+          {ready && !writer && (
+            <div className="mb-4 rounded-xl bg-violet-50 text-violet px-4 py-2.5 text-sm font-semibold flex items-center gap-2 no-print"><Eye size={16} />View only: as {role} you can see and download everything, but not change it.</div>
+          )}
+          {ready ? (allowedHere ? <div className="fade-up" key={path}>{children}</div> : (
+            <div className="max-w-md mx-auto text-center py-24">
+              <span className="size-14 rounded-2xl bg-soft grid place-items-center mx-auto text-mute"><Lock size={26} /></span>
+              <p className="text-xl font-bold mt-4">This page is not for your role</p>
+              <p className="text-mute mt-1">You are logged in as {role}. Ask the shop owner if you need it.</p>
+              <Link href="/app" className="inline-flex mt-5 h-11 px-5 items-center rounded-xl bg-teal text-white font-semibold">Go to Home</Link>
+            </div>
+          )) : <div className="grid place-items-center py-32 text-mute"><LoaderCircle className="animate-spin" /></div>}
         </main>
       </div>
 
       {/* phone bottom tabs */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-line no-print pb-safe">
-        <div className="grid grid-cols-5 h-16">
-          {TABS.map((m) => {
+        <div className={cls("grid h-16", writer ? "grid-cols-5" : "grid-cols-4")}>
+          {TABS.filter((m) => writer || m.href !== "/app/capture").map((m) => {
             const on = isActive(m.href);
             if (m.href === "/app/capture") {
               return (

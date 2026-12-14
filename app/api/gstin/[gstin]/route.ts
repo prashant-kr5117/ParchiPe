@@ -1,6 +1,6 @@
 import { STATES, validateGstin } from "@/lib/gst";
 import { dbOn, checkFeature } from "@/lib/server/db";
-import { sessionPhone } from "@/lib/server/session";
+import { allowed } from "@/lib/server/auth";
 
 /**
  * GSTIN lookup. Checks the GSTIN's format and check digit here, then asks a GST data provider for the
@@ -23,8 +23,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ gstin: string }
   if (!v.ok || !gstin) return Response.json({ error: v.message || "Enter a GSTIN" }, { status: 400 });
   const stateCode = v.stateCode!;
   if (dbOn()) {
-    const phone = sessionPhone(req);
-    if (!phone) return Response.json({ error: "Please log in first." }, { status: 401 });
+    const a = await allowed(req);
+    if ("error" in a) return Response.json({ error: a.error }, { status: a.status });
+    const phone = a.s.shop;
     const no = await checkFeature(phone, "gstinCount");
     if (no) return Response.json({ error: no, upgrade: true }, { status: 429 });
   }

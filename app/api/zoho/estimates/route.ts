@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { dbOn, checkFeature } from "@/lib/server/db";
-import { sessionPhone } from "@/lib/server/session";
+import { allowed } from "@/lib/server/auth";
 import { books as call, open, safeAccounts, safeApi, token } from "@/lib/zoho-server";
 
 interface Payload {
@@ -14,8 +14,9 @@ type Tax = { tax_id: string; tax_name: string; tax_percentage: number; tax_type:
 export async function POST(req: NextRequest) {
 
   if (dbOn()) {
-    const phone = sessionPhone(req);
-    if (!phone) return Response.json({ error: "Please log in first." }, { status: 401 });
+    const a = await allowed(req, "edit");
+    if ("error" in a) return Response.json({ error: a.error }, { status: a.status });
+    const phone = a.s.shop;
     const no = await checkFeature(phone, "zoho");
     if (no) return Response.json({ error: no, upgrade: true }, { status: 402 });
   }

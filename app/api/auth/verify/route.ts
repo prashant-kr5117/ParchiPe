@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { dbOn, isPlan, upsertShop } from "@/lib/server/db";
-import { setSession } from "@/lib/server/session";
+import { db, dbOn, isPlan, upsertShop } from "@/lib/server/db";
+import { whoIs } from "@/lib/server/auth";
+import { clientIp, deviceName, newSid, setSession } from "@/lib/server/session";
 
 /** Prototype OTP: no SMS is sent and the code is fixed. Replace with Firebase Phone Auth or MSG91 for launch. */
 const DEMO_OTP = "123456";
@@ -9,14 +10,37 @@ export async function POST(req: Request) {
   const { phone, otp, plan } = (await req.json()) as { phone?: string; otp?: string; plan?: string };
   const digits = (phone ?? "").replace(/\D/g, "");
   if (!/^[6-9]\d{9}$/.test(digits)) return NextResponse.json({ error: "Enter a 10-digit Indian mobile number." }, { status: 400 });
-  if (otp !== DEMO_OTP) return NextResponse.json({ error: "That code is not right. Check the code and try again." }, { status: 401 });
+  const device = deviceName(req), ip = clientIp(req);
 
-  let shop: { phone: string; plan: string; isNew: boolean } | null = null;
-  if (dbOn()) {
-    try { shop = await upsertShop(digits, isPlan(plan) ? plan : "free"); }
-    catch { return NextResponse.json({ error: "Could not reach the database. Please try again." }, { status: 503 }); }
+  if (otp !== DEMO_OTP) {
+    if (dbOn()) await (await db())!`insert into login_events (phone, ok, device, ip) values (${digits}, false, ${device}, ${ip})`.catch(() => null);
+    return NextResponse.json({ error: "That code is not right. Check the code and try again." }, { status: 401 });
   }
-  const res = NextResponse.json({ ok: true, db: dbOn(), shop });
-  setSession(res, digits);
-  return res;
+
+  if (!dbOn()) {
+    const res = NextResponse.json({ ok: true, db: false, shop: null });
+    setSession(res, { shop: digits, user: digits, role: "Owner" });
+    return res;
+  }
+
+  try {
+    const sql = (await db())!;
+    let who = await whoIs(digits);
+    let isNew = false;
+    let shopPlan: string | undefined;
+    if (!who) {
+      const shop = await upsertShop(digits, isPlan(plan) ? plan : "free");
+      who = { shop: digits, role: "Owner" };
+      isNew = shop.isNew;
+      shopPlan = shop.plan;
+    }
+    const sid = newSid();
+    await sql`insert into sessions (sid, shop, phone, role, device, ip) values (${sid}, ${who.shop}, ${digits}, ${who.role}, ${device}, ${ip})`;
+    await sql`insert into login_events (shop, phone, ok, device, ip) values (${who.shop}, ${digits}, true, ${device}, ${ip})`;
+    const res = NextResponse.json({ ok: true, db: true, shop: { phone: who.shop, plan: shopPlan, isNew }, role: who.role });
+    setSession(res, { shop: who.shop, user: digits, role: who.role, sid });
+    return res;
+  } catch {
+    return NextResponse.json({ error: "Could not reach the database. Please try again." }, { status: 503 });
+  }
 }

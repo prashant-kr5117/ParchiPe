@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { dbOn, checkFeature } from "@/lib/server/db";
-import { sessionPhone } from "@/lib/server/session";
+import { allowed } from "@/lib/server/auth";
 
 // the free CPU reader can take a minute or more per photo
 export const maxDuration = 300;
@@ -69,9 +69,9 @@ export async function POST(req: Request) {
   }
 
   if (dbOn()) {
-    const phone = sessionPhone(req);
-    if (!phone) return Response.json({ error: "Please log in first." }, { status: 401 });
-    const no = await checkFeature(phone, "aiReader");
+    const a = await allowed(req, "edit");
+    if ("error" in a) return Response.json({ error: a.error }, { status: a.status });
+    const no = await checkFeature(a.s.shop, "aiReader");
     if (no) return Response.json({ error: no, upgrade: true }, { status: 402 });
   }
   const { image } = (await req.json()) as { image?: string };

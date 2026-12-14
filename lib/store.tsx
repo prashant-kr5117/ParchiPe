@@ -5,6 +5,7 @@ import { normalize, rematch } from "./match";
 import { buildReviewDoc, seedState, todayISO, upgradeState } from "./seed";
 import { similarity } from "./match";
 import { matchLine } from "./match";
+import { can, type Role } from "./roles";
 import type { Bill, BillLine, BillType, Business, Doc, DocLine, EstStatus, Item, Lang, Member, Party, Payment, PayMode, Reminder, SampleId, State, Unit, ZohoSync } from "./types";
 
 /** Money taken when the bill is made. */
@@ -47,12 +48,16 @@ export function guessParty(hint: string | undefined, parties: Party[]) {
   return best && best.s > 0.5 ? best.p.id : undefined;
 }
 
-export interface Cloud { on: boolean; phone?: string; status: "idle" | "saving" | "saved" | "error" }
+export interface Cloud { on: boolean; phone?: string; user?: string; name?: string; role: Role; status: "idle" | "saving" | "saved" | "error" }
+
+const ROLE_KEY = "parchipe-demo-role";
 
 interface Api {
   state: State;
   ready: boolean;
   cloud: Cloud;
+  /** Demo mode only: see the app as another role. */
+  tryRole(role: Role): void;
   setPlan(plan: NonNullable<Business["plan"]>): Promise<string | null>;
   logout(): Promise<void>;
   setLang(l: Lang): void;
@@ -101,10 +106,21 @@ function payNow(partyId: string, billId: string, paid?: PaidNow): Payment[] {
   return paid && paid.amount > 0 ? [{ id: uid("pay"), partyId, billId, amount: paid.amount, date: todayISO(), mode: paid.mode }] : [];
 }
 
+/** View-only roles (Accountant) can look at everything but every change is ignored. The server refuses them too. */
+const ALWAYS_OK = new Set(["setLang", "tryRole", "logout", "setPlan", "reset"]);
+function readOnlyGuard(role: Role, api: Api): Api {
+  if (can(role, "edit")) return api;
+  const out = { ...api } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(api)) {
+    if (typeof v === "function" && !ALWAYS_OK.has(k)) out[k] = () => undefined;
+  }
+  return out as unknown as Api;
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(() => seedState());
   const [ready, setReady] = useState(false);
-  const [cloud, setCloud] = useState<Cloud>({ on: false, status: "idle" });
+  const [cloud, setCloud] = useState<Cloud>({ on: false, role: "Owner", status: "idle" });
   const first = useRef(true);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -113,7 +129,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (async () => {
       // logged in with the database on: the server copy is the shop's real workspace
       try {
-        const me = await fetch("/api/me").then((r) => r.json()) as { db: boolean; loggedIn: boolean; phone?: string; plan?: Business["plan"] };
+        const me = await fetch("/api/me").then((r) => r.json()) as { db: boolean; loggedIn: boolean; phone?: string; user?: string; name?: string; role?: Role; plan?: Business["plan"] };
         if (me.db && me.loggedIn && me.plan) {
           const res = await fetch("/api/state").then((r) => r.json()) as { data: State | null };
           // photos are kept on this device only; put them back on the parchis they belong to
@@ -121,12 +137,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const base = upgradeState(res.data ?? seedState());
           const s: State = { ...base, docs: base.docs.map((d) => (photos.has(d.id) ? { ...d, image: photos.get(d.id) } : d)), business: { ...base.business, plan: me.plan } };
           setState(s);
-          setCloud({ on: true, phone: me.phone, status: res.data ? "saved" : "idle" });
+          setCloud({ on: true, phone: me.phone, user: me.user, name: me.name, role: me.role ?? "Owner", status: res.data ? "saved" : "idle" });
           if (!res.data) first.current = false; // new shop: save the starting workspace straight away
           setReady(true);
           return;
         }
       } catch { /* offline or no server: work from this browser */ }
+      const demoRole = localStorage.getItem(ROLE_KEY) as Role | null;
+      if (demoRole) setCloud((c) => ({ ...c, role: demoRole }));
       setState(local);
       setReady(true);
     })();
@@ -136,26 +154,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!ready) return;
     if (first.current) { first.current = false; return; }
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage full: keep working in memory */ }
-    if (!cloud.on) return;
+    if (!cloud.on || !can(cloud.role, "edit")) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     setCloud((c) => ({ ...c, status: "saving" }));
     saveTimer.current = setTimeout(async () => {
       const data = { ...state, docs: state.docs.map(({ image: _photo, ...d }) => d) };
       try {
         const r = await fetch("/api/state", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data }) });
+        if (r.status === 401) { location.href = "/login?signedOut=1"; return; } // this device was signed out
         setCloud((c) => ({ ...c, status: r.ok ? "saved" : "error" }));
       } catch {
         setCloud((c) => ({ ...c, status: "error" }));
       }
     }, 1200);
-  }, [state, ready, cloud.on]);
+  }, [state, ready, cloud.on, cloud.role]);
 
   const mapDoc = useCallback((docId: string, f: (d: Doc, s: State) => Doc) => {
     setState((s) => ({ ...s, docs: s.docs.map((d) => (d.id === docId ? f(d, s) : d)) }));
   }, []);
 
-  const api = useMemo<Api>(() => ({
+  const api = useMemo<Api>(() => readOnlyGuard(cloud.role, {
     state, ready, cloud,
+
+    tryRole: (role) => {
+      if (cloud.on) return;
+      if (role === "Owner") localStorage.removeItem(ROLE_KEY); else localStorage.setItem(ROLE_KEY, role);
+      setCloud((c) => ({ ...c, role }));
+    },
 
     setPlan: async (plan) => {
       if (cloud.on) {

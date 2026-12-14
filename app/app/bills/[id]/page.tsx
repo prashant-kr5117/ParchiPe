@@ -10,6 +10,7 @@ import { Button, Card, Chips, Empty, LinkButton, Modal, Pill, Toast, cls } from 
 import { billTotals, money, money0 } from "@/lib/gst";
 import { billDue, upiLink, waLink } from "@/lib/ledger";
 import { todayISO } from "@/lib/seed";
+import { can } from "@/lib/roles";
 import { useStore } from "@/lib/store";
 import { syncEstimate, usePlan, useZohoStatus, zohoLabel } from "@/lib/zoho-client";
 import { UpgradeNote } from "@/components/UpgradeNote";
@@ -141,7 +142,7 @@ export default function BillPage() {
             }}>{syncing ? <LoaderCircle size={16} className="animate-spin" /> : <RefreshCw size={16} />}{bill.zoho && bill.zoho.status !== "error" ? "Resync to Zoho" : "Sync to Zoho Books"}</Button>
           )}
           {!isInv && live && !converted && est !== "sent" && <Button variant="ghost" onClick={() => store.setEstStatus(bill.id, "sent")}><Send size={16} />Mark as sent</Button>}
-          {live && <Button variant="danger" onClick={() => { if (window.confirm(`Cancel ${bill.number}? It stays in your records, marked cancelled.`)) store.cancelBill(bill.id); }}><Ban size={16} />Cancel bill</Button>}
+          {live && can(store.cloud.role, "cancelBills") && <Button variant="danger" onClick={() => { if (window.confirm(`Cancel ${bill.number}? It stays in your records, marked cancelled.`)) store.cancelBill(bill.id); }}><Ban size={16} />Cancel bill</Button>}
         </div>
         <p className="text-sm font-semibold text-mute mt-6 mb-2">Preview</p>
       </div>

@@ -1,14 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ACCOUNTS, configured, redirectUri } from "@/lib/zoho-server";
 import { dbOn, checkFeature } from "@/lib/server/db";
-import { sessionPhone } from "@/lib/server/session";
+import { allowed } from "@/lib/server/auth";
 
 export async function GET(req: NextRequest) {
   if (!configured()) return NextResponse.redirect(new URL("/app/integrations?zoho=not_configured", req.url));
   if (dbOn()) {
-    const phone = sessionPhone(req);
-    if (!phone) return NextResponse.redirect(new URL("/login", req.url));
-    if (await checkFeature(phone, "zoho")) return NextResponse.redirect(new URL("/app/integrations?zoho=upgrade", req.url));
+    const a = await allowed(req, "settings");
+    if ("error" in a) return NextResponse.redirect(new URL(a.status === 401 ? "/login" : "/app/integrations?zoho=role", req.url));
+    if (await checkFeature(a.s.shop, "zoho")) return NextResponse.redirect(new URL("/app/integrations?zoho=upgrade", req.url));
   }
   const state = crypto.randomUUID();
   const u = new URL(`${ACCOUNTS}/oauth/v2/auth`);

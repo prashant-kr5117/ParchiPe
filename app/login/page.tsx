@@ -18,6 +18,13 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState(0);
   const [tries, setTries] = useState(0);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (q.has("idle")) setNotice("You were signed out after no use. Log in again.");
+    else if (q.has("signedOut")) setNotice("This device was signed out from another device. Log in again.");
+  }, []);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -66,6 +73,7 @@ export default function Login() {
           >
             <h1 className="text-[32px] font-bold tracking-tight">{step === "phone" ? "Log in to ParchiPe" : "Enter the code"}</h1>
             <p className="text-mute mt-1">{step === "phone" ? "We will send a one-time code to your mobile." : `Sent to +91 ${digits.slice(0, 5)} ${digits.slice(5)}.`}</p>
+            {notice && step === "phone" && <p className="mt-4 rounded-xl bg-warn-50 text-warn text-sm font-semibold px-4 py-3">{notice}</p>}
             {step === "phone" ? (
               <label className="block mt-6">
                 <span className="label">Mobile number</span>

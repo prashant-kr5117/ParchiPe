@@ -18,6 +18,7 @@ const dict = {
   parties: { en: "Customers", hi: "ग्राहक" },
   reports: { en: "Reports", hi: "रिपोर्ट" },
   insights: { en: "Insights", hi: "जानकारी" },
+  security: { en: "Security", hi: "सुरक्षा" },
   settings: { en: "Settings", hi: "सेटिंग्स" },
   integrations: { en: "Integrations", hi: "इंटीग्रेशन" },
   work: { en: "Billing", hi: "बिलिंग" },

@@ -9,6 +9,7 @@ import { MODES, PaymentModal, RemindButton } from "@/components/Money";
 import { money0 } from "@/lib/gst";
 import { ageing, daysBetween, ledgers, type PartyLedger } from "@/lib/ledger";
 import { todayISO } from "@/lib/seed";
+import { can } from "@/lib/roles";
 import { useStore } from "@/lib/store";
 
 type Filter = "all" | "overdue" | "soon" | "promised" | "disputed";
@@ -18,7 +19,7 @@ export default function UdhaarPage() {
 }
 
 function Udhaar() {
-  const { state, deletePayment } = useStore();
+  const { state, deletePayment, cloud } = useStore();
   const hi = state.lang === "hi";
   const today = todayISO();
   const [tab, setTab] = useState<"owe" | "payments">(useSearchParams().get("tab") === "payments" ? "payments" : "owe");
@@ -157,8 +158,8 @@ function Udhaar() {
                       <p className="text-[13px] text-mute">{p.date.split("-").reverse().join("/")} · {M.label}{bill ? ` · ${bill.number}` : ""}{p.note ? ` · ${p.note}` : ""}</p>
                     </div>
                     <p className="font-bold tnum text-ok whitespace-nowrap">+{money0(p.amount)}</p>
-                    <button onClick={() => { if (window.confirm(`Delete this ${money0(p.amount)} payment from ${party?.name}? The udhaar goes back up.`)) { deletePayment(p.id); setToast("Payment deleted"); } }}
-                      className="size-9 grid place-items-center rounded-lg text-mute hover:text-bad hover:bg-bad-50" aria-label="Delete payment"><Trash2 size={16} /></button>
+                    {can(cloud.role, "deletePayments") && <button onClick={() => { if (window.confirm(`Delete this ${money0(p.amount)} payment from ${party?.name}? The udhaar goes back up.`)) { deletePayment(p.id); setToast("Payment deleted"); } }}
+                      className="size-9 grid place-items-center rounded-lg text-mute hover:text-bad hover:bg-bad-50" aria-label="Delete payment"><Trash2 size={16} /></button>}
                   </li>
                 );
               })}

@@ -2,20 +2,20 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, RefreshCw, Trash2, UserPlus } from "lucide-react";
+import { Check, RefreshCw } from "lucide-react";
 import { PLANS, rupees, type PlanId } from "@/lib/plans";
 import { Button, Card, Field, PageHeader, Pill, Toast } from "@/components/ui";
 import { STATES, validateGstin } from "@/lib/gst";
 import { GstinFetch } from "@/components/GstinFetch";
+import { TeamCard } from "@/components/Team";
 import { uid, useStore } from "@/lib/store";
 import { compressImage } from "@/lib/export";
-import type { Business, Member } from "@/lib/types";
+import type { Business } from "@/lib/types";
 
 export default function Settings() {
-  const { state, updateBusiness, addMember, removeMember, reset, setPlan, cloud } = useStore();
+  const { state, updateBusiness, reset, setPlan, cloud } = useStore();
   const [b, setB] = useState<Business>(state.business);
   const [toast, setToast] = useState<string | null>(null);
-  const [m, setM] = useState({ name: "", phone: "", role: "Staff" as Member["role"] });
   const g = validateGstin(b.gstin);
   const set = (p: Partial<Business>) => setB({ ...b, ...p });
 
@@ -72,32 +72,7 @@ export default function Settings() {
         <div className="mt-4 flex justify-end"><Button>Save changes</Button></div>
       </form>
 
-      <Card className="p-5 sm:p-6 mt-5">
-        <p className="font-bold text-lg">Team</p>
-        <p className="text-sm text-mute">Phase 1 allows up to 3 users. Owners can change settings; staff can scan and bill.</p>
-        <ul className="mt-4 divide-y divide-line">
-          {state.members.map((x) => (
-            <li key={x.id} className="flex items-center gap-3 py-3">
-              <span className="size-10 rounded-xl bg-teal-50 text-teal-dark font-bold grid place-items-center">{x.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}</span>
-              <div className="flex-1"><p className="font-semibold">{x.name}</p><p className="text-xs text-mute">+91 {x.phone}</p></div>
-              <Pill tone={x.role === "Owner" ? "navy" : "gray"}>{x.role}</Pill>
-              {x.role !== "Owner" && <button onClick={() => removeMember(x.id)} className="size-9 grid place-items-center rounded-lg text-mute hover:text-bad hover:bg-soft" aria-label={`Remove ${x.name}`}><Trash2 size={16} /></button>}
-            </li>
-          ))}
-        </ul>
-        {state.members.length < 3 && (
-          <form className="grid sm:grid-cols-[1fr_1fr_140px_auto] gap-3 mt-3 items-end" onSubmit={(e) => {
-            e.preventDefault();
-            if (!m.name.trim() || !/^[6-9]\d{9}$/.test(m.phone.replace(/\D/g, ""))) { setToast("Enter a name and a 10-digit mobile"); return; }
-            addMember({ id: uid("m"), ...m, name: m.name.trim() }); setM({ name: "", phone: "", role: "Staff" }); setToast("Invite sent (demo)");
-          }}>
-            <Field label="Name"><input id="m-name" className="field" value={m.name} onChange={(e) => setM({ ...m, name: e.target.value })} /></Field>
-            <Field label="Mobile"><input id="m-phone" className="field" inputMode="tel" value={m.phone} onChange={(e) => setM({ ...m, phone: e.target.value })} /></Field>
-            <Field label="Role"><select id="m-role" className="field" value={m.role} onChange={(e) => setM({ ...m, role: e.target.value as Member["role"] })}><option>Manager</option><option>Staff</option><option>Accountant</option></select></Field>
-            <Button variant="secondary"><UserPlus size={16} />Invite</Button>
-          </form>
-        )}
-      </Card>
+      <TeamCard toast={setToast} />
 
       <div id="plan" className="scroll-mt-24" />
       <Card className="p-5 sm:p-6 mt-5">

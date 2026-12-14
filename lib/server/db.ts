@@ -43,6 +43,32 @@ export async function db(): Promise<Sql | null> {
       gstin int not null default 0,
       primary key (phone, month)
     )`;
+    await sql`create table if not exists members (
+      shop text not null references shops(phone) on delete cascade,
+      phone text not null,
+      name text not null,
+      role text not null,
+      added_at timestamptz not null default now(),
+      primary key (shop, phone)
+    )`;
+    await sql`create index if not exists members_phone on members(phone)`;
+    await sql`create table if not exists sessions (
+      sid text primary key,
+      shop text not null references shops(phone) on delete cascade,
+      phone text not null,
+      role text not null,
+      device text, ip text,
+      created_at timestamptz not null default now(),
+      last_seen timestamptz not null default now(),
+      revoked_at timestamptz
+    )`;
+    await sql`create table if not exists login_events (
+      id bigserial primary key,
+      shop text, phone text not null,
+      ok boolean not null,
+      device text, ip text,
+      at timestamptz not null default now()
+    )`;
   })();
   schema.catch(() => { schema = null; });
   await schema;

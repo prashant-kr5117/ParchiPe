@@ -158,6 +158,8 @@ export interface Business {
   logo?: string; // data URL
   signature?: string; // data URL
   showUpiQr?: boolean;
+  /** Log out after this many minutes of no use; 0 or missing = never. */
+  autoLockMins?: number;
   trade?: string;
   plan?: "free" | "basic" | "pro" | "enterprise";
   billing?: "monthly" | "yearly";
