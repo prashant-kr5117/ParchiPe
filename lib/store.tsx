@@ -7,7 +7,7 @@ import { similarity } from "./match";
 import { matchLine } from "./match";
 import { can, type Role } from "./roles";
 import { setTxLang } from "./tx";
-import type { Bill, BillLine, BillType, Business, Doc, DocLine, EstStatus, Item, Lang, Member, Party, Payment, PayMode, Reminder, SampleId, State, Unit, ZohoSync } from "./types";
+import type { StockKind, StockMove, Bill, BillLine, BillType, Business, Doc, DocLine, EstStatus, Item, Lang, Member, Party, Payment, PayMode, Reminder, SampleId, State, Unit, ZohoSync } from "./types";
 
 /** Money taken when the bill is made. */
 export interface PaidNow { amount: number; mode: PayMode }
@@ -83,6 +83,10 @@ interface Api {
   patchParty(id: string, patch: Partial<Party>): void;
   convertToInvoice(billId: string): string | undefined;
   cancelBill(billId: string): void;
+  /** Goods received from a supplier: adds stock, records the purchase rate. Returns how many items changed. */
+  stockIn(input: { date: string; partyId?: string; ref?: string; note?: string; lines: { itemId: string; qty: number; cost?: number }[] }): number;
+  /** Set the counted stock of an item (damage, counting, returns). Records the difference. */
+  adjustStock(itemId: string, counted: number, note: string): void;
   upsertItem(item: Item): void;
   deleteItem(id: string): void;
   importItems(items: Item[]): number;
@@ -97,12 +101,24 @@ interface Api {
 
 const Ctx = createContext<Api | null>(null);
 
-/** Invoices take stock out; estimates do not. */
-function takeStock(items: Item[], lines: BillLine[]) {
-  return items.map((it) => {
+/** Keep the history small enough for the saved workspace. */
+const MAX_MOVES = 3000;
+const withMoves = (s: State, moves: StockMove[]) => (moves.length ? [...moves, ...(s.stockMoves ?? [])].slice(0, MAX_MOVES) : s.stockMoves);
+
+/**
+ * Invoices take stock out (sign -1); cancelling one puts it back (sign +1). Estimates do not touch stock.
+ * Only items whose stock is tracked change, and each change is written to the stock history.
+ */
+function moveStock(items: Item[], lines: BillLine[], sign: 1 | -1, info: { kind: StockKind; date: string; ref?: string; billId?: string; partyId?: string }) {
+  const moves: StockMove[] = [];
+  const at = new Date().toISOString();
+  const next = items.map((it) => {
     const used = lines.filter((l) => l.itemId === it.id).reduce((a, l) => a + l.qty, 0);
-    return used && it.stock !== undefined ? { ...it, stock: it.stock - used } : it;
+    if (!used || it.stock === undefined) return it;
+    moves.push({ id: uid("sm"), itemId: it.id, at, qty: sign * used, ...info });
+    return { ...it, stock: it.stock + sign * used };
   });
+  return { items: next, moves };
 }
 
 function payNow(partyId: string, billId: string, paid?: PaidNow): Payment[] {
@@ -276,8 +292,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const b = s.business;
       const number = type === "invoice" ? `${b.invoicePrefix}${String(b.nextInvoice).padStart(4, "0")}` : `${b.estimatePrefix}${String(b.nextEstimate).padStart(4, "0")}`;
       const bill: Bill = { id: billId, number, type, date: todayISO(), partyId: doc.partyId, lines: billLines, docId, status: "final", ...(type === "estimate" ? { estStatus: "draft" as const } : {}) };
+      const out = type === "invoice" ? moveStock(items, billLines, -1, { kind: "sale", date: todayISO(), ref: number, billId, partyId: doc.partyId }) : { items, moves: [] };
       setState({
-        ...s, items: type === "invoice" ? takeStock(items, billLines) : items,
+        ...s, items: out.items, stockMoves: withMoves(s, out.moves),
         payments: type === "invoice" ? [...payNow(doc.partyId, billId, paid), ...s.payments] : s.payments,
         business: { ...b, nextInvoice: b.nextInvoice + (type === "invoice" ? 1 : 0), nextEstimate: b.nextEstimate + (type === "estimate" ? 1 : 0) },
         bills: [bill, ...s.bills],
@@ -291,10 +308,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const id = uid("b");
       const b = s.business;
       const number = type === "invoice" ? `${b.invoicePrefix}${String(b.nextInvoice).padStart(4, "0")}` : `${b.estimatePrefix}${String(b.nextEstimate).padStart(4, "0")}`;
+      const out = type === "invoice" ? moveStock(s.items, lines, -1, { kind: "sale", date, ref: number, billId: id, partyId }) : { items: s.items, moves: [] };
       setState({
         ...s,
         business: { ...b, nextInvoice: b.nextInvoice + (type === "invoice" ? 1 : 0), nextEstimate: b.nextEstimate + (type === "estimate" ? 1 : 0) },
-        items: type === "invoice" ? takeStock(s.items, lines) : s.items,
+        items: out.items, stockMoves: withMoves(s, out.moves),
         payments: type === "invoice" ? [...payNow(partyId, id, paid), ...s.payments] : s.payments,
         bills: [{ id, number, type, date, partyId, lines, status: "final", ...(type === "estimate" ? { estStatus: "draft" as const } : {}) }, ...s.bills],
       });
@@ -309,15 +327,49 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const id = uid("b");
       const b = s.business;
       const inv: Bill = { ...est, id, type: "invoice", number: `${b.invoicePrefix}${String(b.nextInvoice).padStart(4, "0")}`, date: todayISO(), convertedFrom: est.id, convertedTo: undefined, estStatus: undefined, lostReason: undefined, sentAt: undefined, zoho: undefined };
+      const out = moveStock(s.items, est.lines, -1, { kind: "sale", date: inv.date, ref: inv.number, billId: id, partyId: est.partyId });
       setState({
-        ...s, items: takeStock(s.items, est.lines),
+        ...s, items: out.items, stockMoves: withMoves(s, out.moves),
         business: { ...b, nextInvoice: b.nextInvoice + 1 },
         bills: [inv, ...s.bills.map((x) => (x.id === billId ? { ...x, convertedTo: id, estStatus: "accepted" as const } : x))],
       });
       return id;
     },
 
-    cancelBill: (billId) => setState((s) => ({ ...s, bills: s.bills.map((b) => (b.id === billId ? { ...b, status: "cancelled" } : b)) })),
+    cancelBill: (billId) => setState((s) => {
+      const bill = s.bills.find((b) => b.id === billId);
+      if (!bill || bill.status === "cancelled") return s;
+      // a cancelled invoice puts its goods back on the shelf
+      const out = bill.type === "invoice" ? moveStock(s.items, bill.lines, 1, { kind: "cancel", date: todayISO(), ref: bill.number, billId, partyId: bill.partyId }) : { items: s.items, moves: [] };
+      return { ...s, items: out.items, stockMoves: withMoves(s, out.moves), bills: s.bills.map((b) => (b.id === billId ? { ...b, status: "cancelled" } : b)) };
+    }),
+
+    stockIn: ({ date, partyId, ref, note, lines }) => {
+      const at = new Date().toISOString();
+      const good = lines.filter((l) => l.itemId && l.qty > 0);
+      setState((s) => {
+        const moves: StockMove[] = [];
+        const items = s.items.map((it) => {
+          const mine = good.filter((l) => l.itemId === it.id);
+          if (!mine.length) return it;
+          const qty = mine.reduce((a, l) => a + l.qty, 0);
+          const cost = [...mine].reverse().find((l) => l.cost && l.cost > 0)?.cost;
+          mine.forEach((l) => moves.push({ id: uid("sm"), itemId: it.id, at, date, qty: l.qty, kind: "purchase", partyId, ref, note, cost: l.cost || undefined }));
+          // receiving goods starts tracking an item that was not tracked yet
+          return { ...it, stock: (it.stock ?? 0) + qty, ...(cost ? { cost } : {}) };
+        });
+        return { ...s, items, stockMoves: withMoves(s, moves) };
+      });
+      return new Set(good.map((l) => l.itemId)).size;
+    },
+
+    adjustStock: (itemId, counted, note) => setState((s) => {
+      const it = s.items.find((i) => i.id === itemId);
+      if (!it || !Number.isFinite(counted)) return s;
+      const diff = counted - (it.stock ?? 0);
+      const move: StockMove[] = diff ? [{ id: uid("sm"), itemId, at: new Date().toISOString(), date: todayISO(), qty: diff, kind: "adjust", note }] : [];
+      return { ...s, items: s.items.map((i) => (i.id === itemId ? { ...i, stock: counted } : i)), stockMoves: withMoves(s, move) };
+    }),
 
     addPayment: (p) => setState((s) => ({ ...s, payments: [{ ...p, id: uid("pay") }, ...s.payments] })),
     deletePayment: (id) => setState((s) => ({ ...s, payments: s.payments.filter((p) => p.id !== id) })),
@@ -326,9 +378,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     logReminder: (r) => setState((s) => ({ ...s, reminders: [{ ...r, id: uid("rm"), at: new Date().toISOString() }, ...s.reminders] })),
     patchParty: (id, patch) => setState((s) => ({ ...s, parties: s.parties.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
 
-    upsertItem: (item) => setState((s) => ({
-      ...s, items: s.items.some((i) => i.id === item.id) ? s.items.map((i) => (i.id === item.id ? item : i)) : [item, ...s.items],
-    })),
+    upsertItem: (item) => setState((s) => {
+      const old = s.items.find((i) => i.id === item.id);
+      const diff = (item.stock ?? 0) - (old?.stock ?? 0);
+      // typing a new stock figure in the item form is a correction: keep it in the history
+      const move: StockMove[] = item.stock !== undefined && diff ? [{ id: uid("sm"), itemId: item.id, at: new Date().toISOString(), date: todayISO(), qty: diff, kind: "adjust", note: old?.stock === undefined ? "Opening stock" : "Edited in item list" }] : [];
+      return { ...s, stockMoves: withMoves(s, move), items: old ? s.items.map((i) => (i.id === item.id ? item : i)) : [item, ...s.items] };
+    }),
 
     deleteItem: (id) => setState((s) => ({ ...s, items: s.items.filter((i) => i.id !== id) })),
 
@@ -337,7 +393,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const bySku = new Map(s.items.map((i) => [i.sku.toUpperCase(), i]));
         list.forEach((it) => {
           const ex = bySku.get(it.sku.toUpperCase());
-          bySku.set(it.sku.toUpperCase(), ex ? { ...ex, ...it, id: ex.id, aliases: ex.aliases } : it);
+          // empty cells in the sheet keep what the item already has
+          const given = Object.fromEntries(Object.entries(it).filter(([, v]) => v !== undefined)) as Partial<Item>;
+          bySku.set(it.sku.toUpperCase(), ex ? { ...ex, ...given, id: ex.id, aliases: ex.aliases } : it);
         });
         return { ...s, items: [...bySku.values()] };
       });

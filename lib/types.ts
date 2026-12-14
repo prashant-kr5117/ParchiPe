@@ -14,6 +14,23 @@ export interface Item {
   brand?: string;
   stock?: number; // pieces / units in hand; undefined = not tracked
   lowStock?: number; // warn at or below this
+  cost?: number; // last purchase rate per unit, excluding GST
+}
+
+/** One change to stock: + coming in, - going out. */
+export type StockKind = "purchase" | "sale" | "cancel" | "adjust";
+export interface StockMove {
+  id: string;
+  itemId: string;
+  at: string; // ISO time it was recorded
+  date: string; // YYYY-MM-DD of the purchase / sale
+  qty: number; // + in, - out
+  kind: StockKind;
+  ref?: string; // bill number or supplier bill number
+  billId?: string;
+  partyId?: string;
+  cost?: number; // purchase rate per unit
+  note?: string;
 }
 
 export interface Party {
@@ -188,4 +205,6 @@ export interface State {
   bills: Bill[];
   payments: Payment[];
   reminders: Reminder[];
+  /** Stock history, newest first. Missing in workspaces saved before stock tracking. */
+  stockMoves?: StockMove[];
 }

@@ -48,7 +48,7 @@ export default function Home() {
     const waiting = openEst.filter((b) => b.estStatus === "sent" && b.sentAt && daysBetween(b.sentAt.slice(0, 10), today) >= 3);
     if (waiting.length) todos.push({ key: "est", href: "/app/estimates?filter=open", icon: <ClipboardList size={18} />, tone: "teal", title: tx(waiting.length === 1 ? "{n} estimate sent, no answer yet" : "{n} estimates sent, no answer yet", { n: waiting.length }), sub: tx("Follow up with the customer") });
     const low = state.items.filter((i) => i.stock !== undefined && i.stock <= (i.lowStock ?? 0));
-    if (low.length) todos.push({ key: "stk", href: "/app/items?filter=low", icon: <PackageX size={18} />, tone: "warn", title: tx(low.length === 1 ? "{n} item running low" : "{n} items running low", { n: low.length }), sub: low.slice(0, 3).map((i) => i.name).join(", ") });
+    if (low.length) todos.push({ key: "stk", href: "/app/stock?filter=low", icon: <PackageX size={18} />, tone: "warn", title: tx(low.length === 1 ? "{n} item running low" : "{n} items running low", { n: low.length }), sub: low.slice(0, 3).map((i) => i.name).join(", ") });
 
     const days = Array.from({ length: 14 }, (_, i) => {
       const dt = new Date(); dt.setDate(dt.getDate() - (13 - i));

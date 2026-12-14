@@ -37,7 +37,7 @@ function Items() {
     const text = await f.text();
     const [head, ...body] = parseCSV(text);
     const idx = (name: string) => head.findIndex((h) => h.trim().toLowerCase() === name.toLowerCase());
-    const col = { name: idx("Name"), hi: idx("Hindi name"), sku: idx("SKU"), bar: idx("Barcode"), hsn: idx("HSN"), unit: idx("Unit"), rate: idx("Rate"), gst: idx("GST %"), brand: idx("Brand"), stock: idx("Stock"), alias: idx("Aliases") };
+    const col = { name: idx("Name"), hi: idx("Hindi name"), sku: idx("SKU"), bar: idx("Barcode"), hsn: idx("HSN"), unit: idx("Unit"), rate: idx("Rate"), gst: idx("GST %"), brand: idx("Brand"), stock: idx("Stock"), alias: idx("Aliases"), cost: idx("Purchase rate"), low: idx("Warn at") };
     if (col.name < 0 || col.sku < 0 || col.rate < 0) { setToast("CSV needs at least Name, SKU and Rate columns"); return; }
     const list: Item[] = body.filter((r) => r[col.name]?.trim() && r[col.sku]?.trim()).map((r) => ({
       id: uid("it"), name: r[col.name].trim(), nameHi: col.hi >= 0 ? r[col.hi] : undefined, sku: r[col.sku].trim(), barcode: col.bar >= 0 ? r[col.bar] : undefined,
@@ -46,6 +46,8 @@ function Items() {
       aliases: col.alias >= 0 ? (r[col.alias] ?? "").split("|").map((a) => a.trim()).filter(Boolean) : [],
       brand: col.brand >= 0 ? r[col.brand]?.trim() || undefined : undefined,
       stock: col.stock >= 0 && r[col.stock]?.trim() ? Number(r[col.stock]) : undefined,
+      cost: col.cost >= 0 && r[col.cost]?.trim() ? Number(r[col.cost]) || undefined : undefined,
+      lowStock: col.low >= 0 && r[col.low]?.trim() ? Number(r[col.low]) : undefined,
     }));
     const n = importItems(list);
     setToast(`${n} items imported or updated`);
@@ -134,6 +136,8 @@ function ItemForm({ item, onSave }: { item: Item; onSave(i: Item): void }) {
         <Field label={tx("HSN")}><input id="it-hsn" className="field" inputMode="numeric" value={f.hsn} onChange={(e) => setF({ ...f, hsn: e.target.value })} /></Field>
         <Field label={tx("Unit")}><select id="it-unit" className="field" value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value as Unit })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select></Field>
         <Field label={tx("Rate ₹ (before GST)")}><input id="it-rate" type="number" step="any" className="field" value={f.rate} onChange={(e) => setF({ ...f, rate: Number(e.target.value) })} /></Field>
+        <Field label={tx("Purchase rate ₹")} hint={tx("What you pay the supplier")}><input id="it-cost" type="number" step="any" className="field" value={f.cost ?? ""} onChange={(e) => setF({ ...f, cost: e.target.value === "" ? undefined : Number(e.target.value) })} /></Field>
+        <Field label={tx("Warn at")} hint={tx("Shows as low stock at or below this")}><input id="it-low" className="field" inputMode="numeric" value={f.lowStock ?? ""} onChange={(e) => setF({ ...f, lowStock: e.target.value === "" ? undefined : Number(e.target.value.replace(/\D/g, "")) })} /></Field>
         <Field label={tx("GST %")} hint={tx("Check current rates")}><select id="it-gst" className="field" value={f.gst} onChange={(e) => setF({ ...f, gst: Number(e.target.value) })}>{[0, 5, 18, 40].map((g) => <option key={g} value={g}>{g}%</option>)}</select></Field>
       </div>
       <AliasAdder onAdd={(a) => !f.aliases.includes(a) && setF({ ...f, aliases: [...f.aliases, a] })} />

@@ -581,3 +581,72 @@
 581|Ledgers
 582|Sales bills
 583|Receipts
+584|Deleted item
+585|What you have, what came in and what went out. Tax invoices take stock out on their own.
+586|History
+587|Stock list
+588|Stock in
+589|Stock value
+590|{n} items use the selling rate: add a purchase rate
+591|At purchase rate
+592|Items tracked
+593|Stock is counted for these
+594|At or below the warning level
+595|Nothing left to sell
+596|All tracked
+597|Not tracked
+598|No stock counted yet
+599|Nothing here
+600|Record goods you receive with Stock in, or type the stock in hand for an item. Bills then take it out on their own.
+601|In hand
+602|Warn at
+603|Purchase rate
+604|Value
+605|Last change
+606|Start counting
+607|Correct
+608|History of {name}
+609|All stock changes
+610|Show all items
+611|No stock changes yet
+612|Stock in, sales on tax invoices, cancelled bills and corrections show up here.
+613|What
+614|Stock added for {n} items
+615|Stock updated
+616|Reading with AI…
+617|Reading on this phone (free)…
+618|Getting the Hindi + English reader ready (first time only)…
+619|Could not read any lines. Try a clearer photo, or type the lines.
+620|Could not read this photo.
+621|Pick an item and a quantity on at least one line.
+622|{n} lines have no item picked and will be skipped. Continue?
+623|Goods received from a supplier. Scan their bill or type the lines.
+624|No supplier
+625|Supplier bill no.
+626|Scan supplier bill
+627|Lines are read from the photo and matched to your items. Check them before saving.
+628|Pick an item
+629|On the bill:
+630|Add line
+631|Purchase value
+632|Cancel
+633|Add to stock
+634|Start counting stock
+635|Correct stock
+636|Now in the app:
+637|not tracked
+638|Shows as low stock at or below this
+639|Reason
+640|Type the stock in hand.
+641|Sold
+642|Bill cancelled
+643|Correction
+644|Purchase rate ₹
+645|What you pay the supplier
+646|Counted the shelf
+647|Damaged
+648|Expired
+649|Returned to supplier
+650|Other
+651|Opening stock
+652|Edited in item list

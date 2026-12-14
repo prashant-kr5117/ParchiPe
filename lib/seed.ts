@@ -134,7 +134,11 @@ export function seedState(): State {
       { id: "m1", name: "Aditi Agarwal", phone: "98110 20456", role: "Owner" },
       { id: "m2", name: "Rohit Kumar", phone: "98731 66120", role: "Staff" },
     ],
-    items: SEED_ITEMS,
+    items: SEED_ITEMS.map((i) => ({ ...i, cost: Math.round(i.rate * 0.86) })),
+    stockMoves: SEED_ITEMS.filter((i) => i.stock !== undefined).slice(0, 8).map((i, n) => ({
+      id: `sm-seed-${i.id}`, itemId: i.id, at: h(24 * (2 + n)), date: iso(new Date(now.getTime() - (2 + n) * 86_400_000)),
+      qty: Math.max(6, Math.round((i.stock ?? 0) / 2)), kind: "purchase" as const, partyId: "p6", ref: `SBT/${1180 + n}`, cost: Math.round(i.rate * 0.86),
+    })),
     parties: SEED_PARTIES.map((p) => p.id === "p4" ? { ...p, promise: { amount: 15000, date: iso(new Date(now.getTime() + 3 * 86_400_000)), note: "Will pay on Saturday" } } : p.id === "p2" ? { ...p, dispute: "Says 2 boxes of Surf Excel were returned" } : p),
     docs: [...review, ...docs].map((d) => ({ ...d, starter: true })),
     bills,
