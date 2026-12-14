@@ -25,7 +25,7 @@ API_KEY = os.environ.get("OCR_SERVICE_KEY", "")  # shared secret with the Parchi
 MAX_SIDE = int(os.environ.get("MAX_SIDE", "1280"))  # smaller photo = faster on CPU
 MAX_NEW_TOKENS = int(os.environ.get("MAX_NEW_TOKENS", "900"))
 
-torch.set_num_threads(os.cpu_count() or 2)
+torch.set_num_threads(int(os.environ.get("THREADS", os.cpu_count() or 2)))
 
 app = FastAPI(title="ParchiPe reader")
 
@@ -91,7 +91,7 @@ def parse(text: str) -> dict:
     data = json.loads(text[start : end + 1])
     lines = []
     for ln in data.get("lines") or []:
-        raw = str(ln.get("raw", "")).strip()
+        raw = re.sub(r"^\s*\d{1,3}\s*[.)-]\s*", "", str(ln.get("raw", ""))).strip()  # drop "1." numbering
         qty = num(ln.get("qty"), 1) or 1
         rate = num(ln.get("rate"), 0)
         unit = str(ln.get("unit", "PCS")).upper().strip()

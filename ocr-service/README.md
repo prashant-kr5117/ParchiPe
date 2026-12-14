@@ -28,6 +28,7 @@ The ParchiPe app calls it from its server when the free on-phone reader is unsur
 | `OCR_SERVICE_KEY` (secret) | Any long random text. Put the same value in Vercel. Without it, anyone can use the Space. |
 | `MODEL_ID` (optional) | Default `Qwen/Qwen3-VL-2B-Instruct`. `Qwen/Qwen3-VL-4B-Instruct` reads better but is slower and needs more memory. |
 | `MAX_SIDE` (optional) | Longest photo side in pixels, default 1280. Smaller is faster. |
+| `THREADS` (optional) | CPU threads. Set to the number of real cores; default is all logical cores. |
 
 ## Speed
 

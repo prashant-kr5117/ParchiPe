@@ -46,7 +46,8 @@ async function readWithOwnModel(image: string) {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(process.env.OCR_SERVICE_KEY ? { Authorization: `Bearer ${process.env.OCR_SERVICE_KEY}` } : {}) },
       body: JSON.stringify({ image }),
-      signal: AbortSignal.timeout(270_000),
+      // slow CPU hosts can need more; keep under the route's maxDuration in production
+      signal: AbortSignal.timeout(Number(process.env.OCR_SERVICE_TIMEOUT_MS) || 270_000),
     });
     if (!r.ok) return null;
     const j = (await r.json()) as { party?: string | null; lines?: { raw: string; qty: number; unit: string; rate: number; confidence: number }[] };
