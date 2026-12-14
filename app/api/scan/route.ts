@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { dbOn, checkFeature } from "@/lib/server/db";
 import { allowed } from "@/lib/server/auth";
+import { parse } from "@/lib/parchi-text";
 
 // the free CPU reader can take a minute or more per photo
 export const maxDuration = 300;
@@ -58,15 +59,84 @@ async function readWithOwnModel(image: string) {
   }
 }
 
-/** Lets the scan screen know whether a server reader is switched on, so it can skip the slower phone reader. */
+/**
+ * Google Cloud Vision: reads printed and handwritten Hindi + English text in a second or two,
+ * about ₹0.13 a photo after the first 1,000 free each month. It only returns text; our own parser
+ * (lib/parchi-text.ts) turns that text into item lines. Returns null if it is off or fails.
+ */
+async function readWithGoogle(data: string) {
+  const key = process.env.GOOGLE_VISION_API_KEY;
+  if (!key) return null;
+  try {
+    const r = await fetch(`https://vision.googleapis.com/v1/images:annotate?key=${encodeURIComponent(key)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requests: [{
+        image: { content: data },
+        features: [{ type: "DOCUMENT_TEXT_DETECTION" }],
+        imageContext: { languageHints: ["hi", "en"] },
+      }] }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { responses?: { error?: unknown; fullTextAnnotation?: GText }[] };
+    const t = j.responses?.[0];
+    if (!t || t.error || !t.fullTextAnnotation) return null;
+    const lines = visionLines(t.fullTextAnnotation);
+    const pageConf = (t.fullTextAnnotation.pages ?? []).reduce((a, p, _i, all) => a + (p.confidence ?? 0.8) / all.length, 0) * 100;
+    const out = parse(lines, pageConf || 80, t.fullTextAnnotation.text ?? "");
+    if (!out.lines.length) return null;
+    return { party: out.party, lines: out.lines, engine: "google" };
+  } catch {
+    return null;
+  }
+}
+
+interface GSymbol { text?: string; property?: { detectedBreak?: { type?: string } } }
+interface GText { text?: string; pages?: { confidence?: number; blocks?: { paragraphs?: { words?: { confidence?: number; symbols?: GSymbol[] }[] }[] }[] }[] }
+
+/** Rebuild the written lines from Vision's words, with each line's average word confidence. */
+function visionLines(t: GText) {
+  const out: { text: string; conf: number }[] = [];
+  let text = "", confs: number[] = [];
+  const end = () => { if (text.trim()) out.push({ text: text.trim(), conf: confs.length ? confs.reduce((a, b) => a + b, 0) / confs.length : 0.8 }); text = ""; confs = []; };
+  for (const page of t.pages ?? []) for (const block of page.blocks ?? []) for (const para of block.paragraphs ?? []) {
+    for (const word of para.words ?? []) {
+      confs.push(word.confidence ?? 0.8);
+      for (const sym of word.symbols ?? []) {
+        text += sym.text ?? "";
+        const br = sym.property?.detectedBreak?.type;
+        if (br === "SPACE" || br === "SURE_SPACE") text += " ";
+        else if (br === "EOL_SURE_SPACE" || br === "LINE_BREAK") end();
+      }
+    }
+    end();
+  }
+  return out;
+}
+
+type Reader = "google" | "claude" | "own";
+const on: Record<Reader, () => boolean> = {
+  google: () => !!process.env.GOOGLE_VISION_API_KEY,
+  claude: () => !!process.env.ANTHROPIC_API_KEY,
+  own: () => !!process.env.OCR_SERVICE_URL,
+};
+
+/** Readers to try, in order. READER_ORDER (e.g. "google,claude,own") changes the order; cheapest and fastest first by default. */
+function readers(): Reader[] {
+  const want = (process.env.READER_ORDER ?? "google,claude,own").split(",").map((x) => x.trim()) as Reader[];
+  const all: Reader[] = [...want.filter((r) => r in on), ...(["google", "claude", "own"] as Reader[]).filter((r) => !want.includes(r))];
+  return all.filter((r) => on[r]());
+}
+
+/** Lets the scan screen know whether a server reader is switched on, and which. */
 export async function GET() {
-  return Response.json({ configured: !!(process.env.OCR_SERVICE_URL || process.env.ANTHROPIC_API_KEY), claude: !!process.env.ANTHROPIC_API_KEY, own: !!process.env.OCR_SERVICE_URL });
+  return Response.json({ configured: readers().length > 0, google: on.google(), claude: on.claude(), own: on.own() });
 }
 
 export async function POST(req: Request) {
-  if (!process.env.OCR_SERVICE_URL && !process.env.ANTHROPIC_API_KEY) {
-    return Response.json({ error: "not_configured" }, { status: 503 });
-  }
+  const order = readers();
+  if (!order.length) return Response.json({ error: "not_configured" }, { status: 503 });
 
   if (dbOn()) {
     const a = await allowed(req, "edit");
@@ -78,17 +148,21 @@ export async function POST(req: Request) {
   const m = image?.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/);
   if (!m) return Response.json({ error: "Send a JPG, PNG or WebP photo." }, { status: 400 });
 
-  // Claude reads in seconds; our own free model is slower on CPU. READER_ORDER=own,claude puts the free one first.
-  const ownFirst = (process.env.READER_ORDER ?? "claude,own").trim().startsWith("own") || !process.env.ANTHROPIC_API_KEY;
-  if (ownFirst) {
-    const own = await readWithOwnModel(image!);
-    if (own) return Response.json(own);
-    if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: "The reader could not read this photo." }, { status: 502 });
+  let last: { status: number; body: unknown } = { status: 502, body: { error: "The reader could not read this photo." } };
+  for (const r of order) {
+    if (r === "google") {
+      const g = await readWithGoogle(m[2]);
+      if (g) return Response.json(g);
+    } else if (r === "own") {
+      const o = await readWithOwnModel(image!);
+      if (o) return Response.json(o);
+    } else {
+      const c = await readWithClaude(m[1], m[2]);
+      if (c.ok) return Response.json(c.body);
+      last = c;
+    }
   }
-  const viaClaude = await readWithClaude(m[1], m[2]);
-  if (viaClaude.ok || ownFirst) return Response.json(viaClaude.body, { status: viaClaude.status });
-  const own = await readWithOwnModel(image!);
-  return own ? Response.json(own) : Response.json(viaClaude.body, { status: viaClaude.status });
+  return Response.json(last.body, { status: last.status });
 }
 
 async function readWithClaude(mediaType: string, data: string): Promise<{ ok: boolean; status: number; body: unknown }> {

@@ -108,10 +108,10 @@ function Capture() {
     return out.lines.length ? out : null;
   }
 
-  /** AI reader first when it is switched on for this shop (fast, best on handwriting); free on-phone reader otherwise. */
+  /** Free on-phone reader first; the server reader only when the phone reader is unsure (handwriting, poor photo). */
   async function readPhoto(image: string, page: string): Promise<ReadResult | null> {
     const viaAi = async () => {
-      setNote(`Reading with AI${page}…`);
+      setNote(`Reading with the online reader${page}…`);
       const ai = await fetch("/api/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) })
         .then((r) => (r.ok ? (r.json() as Promise<ReadResult>) : null)).catch(() => null);
       return ai?.lines.length ? { ...ai, by: "ai" as const } : null;
@@ -123,12 +123,13 @@ function Capture() {
         else if (label.startsWith("recognizing")) setNote(`Reading on this phone (free)${page}… ${Math.round(p * 100)}%`);
       }).catch(() => null);
     };
-    const aiOn = aiOk && server?.configured;
-    if (aiOn) {
+    // free phone reader first; the server reader (paid per photo) only when the phone is unsure
+    const local = await onPhone();
+    if (local?.lines.length && !local.unsure) { setNote(""); return { ...local, by: "ocr" }; }
+    if (aiOk && server?.configured) {
       const ai = await viaAi();
       if (ai) { setNote(""); return ai; }
     }
-    const local = await onPhone();
     setNote("");
     return local?.lines.length ? { ...local, by: "ocr" } : null;
   }

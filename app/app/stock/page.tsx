@@ -207,8 +207,14 @@ function StockInModal({ open, onClose, onDone }: { open: boolean; onClose: () =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, itemId, cost: l.cost || (it?.cost ? String(it.cost) : "") } : l)));
   };
 
-  /** AI reader when this shop has it and the server has it switched on; otherwise the free reader on this phone. */
+  /** Free reader on this phone first; the online reader only when the phone is unsure. */
   async function read(image: string): Promise<ReadResult | null> {
+    setReading(tx("Reading on this phone (free)…"));
+    const local = await ocrRead(image, (p, label) => {
+      if (label.startsWith("loading")) setReading(tx("Getting the Hindi + English reader ready (first time only)…"));
+      else if (label.startsWith("recognizing")) setReading(`${tx("Reading on this phone (free)…")} ${Math.round(p * 100)}%`);
+    }).catch(() => null);
+    if (local?.lines.length && !local.unsure) return local;
     if (has("aiReader")) {
       const cfg = await fetch("/api/scan").then((r) => r.json()).catch(() => null) as { configured?: boolean } | null;
       if (cfg?.configured) {
@@ -218,11 +224,7 @@ function StockInModal({ open, onClose, onDone }: { open: boolean; onClose: () =>
         if (ai?.lines.length) return ai;
       }
     }
-    setReading(tx("Reading on this phone (free)…"));
-    return ocrRead(image, (p, label) => {
-      if (label.startsWith("loading")) setReading(tx("Getting the Hindi + English reader ready (first time only)…"));
-      else if (label.startsWith("recognizing")) setReading(`${tx("Reading on this phone (free)…")} ${Math.round(p * 100)}%`);
-    }).catch(() => null);
+    return local;
   }
 
   async function scan(file: File) {
