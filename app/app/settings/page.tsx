@@ -2,18 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, RefreshCw } from "lucide-react";
-import { PLANS, rupees, type PlanId } from "@/lib/plans";
-import { Button, Card, Field, PageHeader, Pill, Toast } from "@/components/ui";
+import { RefreshCw } from "lucide-react";
+import { Button, Card, Field, PageHeader, Toast } from "@/components/ui";
 import { STATES, validateGstin } from "@/lib/gst";
 import { GstinFetch } from "@/components/GstinFetch";
 import { TeamCard } from "@/components/Team";
-import { uid, useStore } from "@/lib/store";
+import { PlanCard } from "@/components/PlanCard";
+import { useStore } from "@/lib/store";
 import { compressImage } from "@/lib/export";
 import type { Business } from "@/lib/types";
 
 export default function Settings() {
-  const { state, updateBusiness, reset, setPlan, cloud } = useStore();
+  const { state, updateBusiness, reset } = useStore();
   const [b, setB] = useState<Business>(state.business);
   const [toast, setToast] = useState<string | null>(null);
   const g = validateGstin(b.gstin);
@@ -75,31 +75,7 @@ export default function Settings() {
       <TeamCard toast={setToast} />
 
       <div id="plan" className="scroll-mt-24" />
-      <Card className="p-5 sm:p-6 mt-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="font-bold text-lg">Plan</p>
-            <p className="text-sm text-mute">You are on <b>{PLANS.find((p) => p.id === (state.business.plan ?? "pro"))!.name}</b>. Change it any time; your data stays as it is.</p>
-          </div>
-          <Link href="/pricing" className="text-sm font-semibold text-teal-dark hover:underline">Compare plans</Link>
-        </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
-          {PLANS.map((p) => {
-            const current = (state.business.plan ?? "pro") === p.id;
-            return (
-              <div key={p.id} className={`rounded-xl border p-4 flex flex-col ${current ? "border-teal ring-2 ring-teal/20 bg-teal-50/40" : "border-line"}`}>
-                <p className="font-bold">{p.name}</p>
-                <p className="text-sm text-mute tnum">{p.monthly ? `${rupees(p.monthly)}${p.priceNote ? "+" : ""}/month` : "Free"}</p>
-                <ul className="text-sm mt-3 space-y-1.5 flex-1">{p.highlights.slice(0, 3).map((h) => <li key={h} className="flex gap-1.5"><Check size={15} className="text-teal shrink-0 mt-0.5" />{h}</li>)}</ul>
-                {current
-                  ? <p className="mt-4 h-10 inline-flex items-center justify-center rounded-[10px] text-sm font-semibold text-teal-dark bg-teal-50">Current plan</p>
-                  : <Button variant="secondary" className="mt-4" onClick={async () => { const err = await setPlan(p.id as PlanId); if (err) return setToast(err); setB((x) => ({ ...x, plan: p.id as PlanId })); setToast(`Plan changed to ${p.name}`); }}>Switch to {p.name}</Button>}
-              </div>
-            );
-          })}
-        </div>
-        <p className="text-xs text-mute mt-3">Demo: switching is instant and no payment is taken. Online payment (Razorpay / UPI) comes with launch.{cloud.on ? " Your plan is saved on the server." : " Log in to save your plan on the server."}</p>
-      </Card>
+      <PlanCard toast={setToast} />
 
       <Card className="p-5 sm:p-6 mt-5 border-bad/30">
         <p className="font-bold text-lg">Start again</p>

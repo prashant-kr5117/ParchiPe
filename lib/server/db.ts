@@ -62,6 +62,18 @@ export async function db(): Promise<Sql | null> {
       last_seen timestamptz not null default now(),
       revoked_at timestamptz
     )`;
+    await sql`alter table shops add column if not exists paid_until timestamptz`;
+    await sql`alter table shops add column if not exists billing text`;
+    await sql`create table if not exists plan_orders (
+      order_id text primary key,
+      shop text not null references shops(phone) on delete cascade,
+      plan text not null, billing text not null,
+      amount int not null, -- paise, with GST
+      status text not null default 'created', -- created | paid | failed
+      payment_id text,
+      created_at timestamptz not null default now(),
+      paid_at timestamptz
+    )`;
     await sql`create table if not exists otp_requests (
       id bigserial primary key,
       phone text not null, ip text, kind text not null,
@@ -87,8 +99,12 @@ export const isPlan = (p: unknown): p is PlanId => typeof p === "string" && (PLA
 export async function getShop(phone: string) {
   const sql = await db();
   if (!sql) return null;
-  const rows = (await sql`select phone, plan from shops where phone = ${phone}`) as { phone: string; plan: PlanId }[];
-  return rows[0] ?? null;
+  const rows = (await sql`select phone, plan, paid_until from shops where phone = ${phone}`) as { phone: string; plan: PlanId; paid_until: string | null }[];
+  const r = rows[0];
+  if (!r) return null;
+  // a paid plan that ran out acts as Free until it is paid again (the data stays)
+  const expired = r.plan !== "free" && r.paid_until !== null && new Date(r.paid_until).getTime() < Date.now();
+  return { phone: r.phone, plan: (expired ? "free" : r.plan) as PlanId, paidUntil: r.paid_until, expired };
 }
 
 /** Creates the shop on first login. Returns the shop and whether it is new. */
