@@ -91,6 +91,8 @@ export interface Doc {
   readBy?: "ai" | "ocr" | "sample";
   /** Sample parchi every new shop starts with; not counted against plan limits. */
   starter?: boolean;
+  intent?: BillType; // what the shop wants to make from it
+  pages?: number;
 }
 
 export interface BillLine {

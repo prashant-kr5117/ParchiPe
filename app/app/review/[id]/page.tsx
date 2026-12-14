@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Check, CircleAlert, FileText, Plus, Receipt, Trash2 } from "lucide-react";
 import { Parchi } from "@/components/Parchi";
+import { InvoicePayModal } from "@/components/Money";
 import { Button, Card, Empty, Field, LinkButton, MatchBadge, Modal, Pill, cls } from "@/components/ui";
 import { isInterstate, money, totals } from "@/lib/gst";
 import { matchLine } from "@/lib/match";
@@ -21,6 +22,7 @@ export default function Review() {
   const doc = state.docs.find((d) => d.id === id);
   const [active, setActive] = useState(0);
   const [newItemFor, setNewItemFor] = useState<DocLine | null>(null);
+  const [asking, setAsking] = useState(false);
 
   const party = state.parties.find((p) => p.id === doc?.partyId);
   const counts = useMemo(() => {
@@ -49,8 +51,10 @@ export default function Review() {
   const bill = state.bills.find((b) => b.id === doc.billId);
   const unapproved = doc.lines.length - counts.approved;
 
-  function make(type: "estimate" | "invoice") {
-    const billId = store.billFromDoc(doc!.id, type);
+  function make(type: "estimate" | "invoice", paid?: { amount: number; mode: "cash" | "upi" | "bank" | "cheque" }) {
+    if (type === "invoice" && !asking) return setAsking(true);
+    setAsking(false);
+    const billId = store.billFromDoc(doc!.id, type, paid);
     if (billId) router.push(`/app/bills/${billId}?new=1`);
   }
 
@@ -128,8 +132,8 @@ export default function Review() {
                   {!doc.partyId && <p className="text-xs text-bad mt-0.5">Choose who the bill is for.</p>}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" disabled={!doc.partyId || !counts.approved} onClick={() => make("estimate")}><FileText size={16} />Create estimate</Button>
-                  <Button disabled={!doc.partyId || !counts.approved} onClick={() => make("invoice")}><Receipt size={16} />Create tax invoice</Button>
+                  <Button variant={doc.intent === "invoice" ? "secondary" : "primary"} disabled={!doc.partyId || !counts.approved} onClick={() => make("estimate")}><FileText size={16} />Create estimate</Button>
+                  <Button variant={doc.intent === "invoice" ? "primary" : "secondary"} disabled={!doc.partyId || !counts.approved} onClick={() => setAsking(true)}><Receipt size={16} />Create tax invoice</Button>
                 </div>
               </div>
             </Card>
@@ -142,6 +146,7 @@ export default function Review() {
         if (newItemFor) store.chooseItem(doc.id, newItemFor.id, item.id);
         setNewItemFor(null);
       }} />
+      {asking && <InvoicePayModal open total={preview?.total ?? 0} partyName={party?.name} onClose={() => setAsking(false)} onConfirm={(paid) => make("invoice", paid)} />}
     </div>
   );
 }

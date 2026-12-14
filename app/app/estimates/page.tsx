@@ -10,7 +10,7 @@ import { useStore } from "@/lib/store";
 import { syncEstimate, usePlan, useZohoStatus, zohoLabel } from "@/lib/zoho-client";
 import { UpgradeNote } from "@/components/UpgradeNote";
 
-type Filter = "all" | "open" | "converted" | "unsynced";
+type Filter = "all" | "open" | "converted" | "lost" | "unsynced";
 
 export default function Estimates() {
   const { state, setZoho } = useStore();
@@ -31,13 +31,14 @@ export default function Estimates() {
     const synced = all.filter((x) => x.b.zoho && x.b.zoho.status !== "error");
     return {
       count: thisMonth.length, value: thisMonth.reduce((a, x) => a + x.t.total, 0),
-      open: all.filter((x) => !x.b.convertedTo).reduce((a, x) => a + x.t.total, 0), openCount: all.filter((x) => !x.b.convertedTo).length,
+      open: all.filter((x) => !x.b.convertedTo && x.b.estStatus !== "lost").reduce((a, x) => a + x.t.total, 0), openCount: all.filter((x) => !x.b.convertedTo && x.b.estStatus !== "lost").length,
       conv: all.length ? Math.round((converted.length / all.length) * 100) : 0, synced: synced.length,
     };
   }, [all, month]);
 
   const rows = all.filter(({ b, party }) => {
-    if (filter === "open" && b.convertedTo) return false;
+    if (filter === "open" && (b.convertedTo || b.estStatus === "lost")) return false;
+    if (filter === "lost" && b.estStatus !== "lost") return false;
     if (filter === "converted" && !b.convertedTo) return false;
     if (filter === "unsynced" && b.zoho && b.zoho.status !== "error") return false;
     const s = q.trim().toLowerCase();
@@ -65,8 +66,8 @@ export default function Estimates() {
       <PageHeader title="Estimates" sub="Every estimate made from a scanned parchi or by hand, with its Zoho Books sync status."
         actions={<>
           <Button variant="secondary" onClick={() => download("estimates.csv", toCSV([
-            ["Number", "Date", "Customer", "GSTIN", "Taxable", "Total", "Status", "Zoho"],
-            ...rows.map(({ b, t, party }) => [b.number, b.date, party?.name, party?.gstin, t.taxable, t.total, b.convertedTo ? "Converted" : "Open", zohoLabel(b.zoho).text]),
+            ["Number", "Date", "Customer", "GSTIN", "Taxable", "Total", "Status", "Lost reason", "Zoho"],
+            ...rows.map(({ b, t, party }) => [b.number, b.date, party?.name, party?.gstin, t.taxable, t.total, b.convertedTo ? "Won" : b.estStatus ?? "draft", b.lostReason ?? "", zohoLabel(b.zoho).text]),
           ]), "text/csv")}><Download size={16} />Export</Button>
           {zohoOk ? <Button variant="secondary" disabled={!unsynced.length || busy.length > 0} onClick={() => sync(unsynced)}><RefreshCw size={16} />Sync all to Zoho ({unsynced.length})</Button> : <UpgradeNote feature="zoho" compact />}
           <LinkButton href="/app/capture"><ScanLine size={16} />Scan parchi</LinkButton>
@@ -75,14 +76,14 @@ export default function Estimates() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Stat label="Estimates this month" value={String(stats.count)} sub={money0(stats.value)} tone="teal" icon={<ClipboardList size={18} />} />
         <Stat label="Open (not yet pakka)" value={money0(stats.open)} sub={`${stats.openCount} estimates`} tone="warn" icon={<IndianRupee size={18} />} />
-        <Stat label="Converted to invoice" value={`${stats.conv}%`} sub="Of all estimates" tone="ok" icon={<CheckCircle2 size={18} />} />
+        <Stat label="Won (made pakka)" value={`${stats.conv}%`} sub="Of all estimates" tone="ok" icon={<CheckCircle2 size={18} />} />
         <Stat label="Synced to Zoho Books" value={`${stats.synced} / ${all.length}`} sub={!zohoOk ? "Professional plan feature" : status?.connected ? `Org: ${status.orgName}` : "Demo sync until Zoho is connected"} tone="navy" icon={<RefreshCw size={18} />} />
       </div>
 
       <Card className="mt-5">
         <div className="p-4 flex flex-wrap gap-3 border-b border-line">
           <div className="flex rounded-[10px] border border-line overflow-hidden text-sm font-semibold">
-            {([["all", "All"], ["open", "Open"], ["converted", "Converted"], ["unsynced", "Not in Zoho"]] as [Filter, string][]).map(([v, l]) => (
+            {([["all", "All"], ["open", "Open"], ["converted", "Won"], ["lost", "Lost"], ["unsynced", "Not in Zoho"]] as [Filter, string][]).map(([v, l]) => (
               <button key={v} onClick={() => setFilter(v)} className={cls("px-4 h-10", filter === v ? "bg-navy text-white" : "hover:bg-soft")}>{l}</button>
             ))}
           </div>
@@ -107,7 +108,7 @@ export default function Estimates() {
                       <td className="p-3">{party?.name}<p className="text-xs text-mute">{party?.gstin ?? "No GSTIN"}</p></td>
                       <td className="p-3 text-mute">{b.docId ? "Scanned parchi" : "Typed"}</td>
                       <td className="p-3 text-right font-semibold whitespace-nowrap">{money(t.total)}</td>
-                      <td className="p-3">{b.convertedTo ? <Pill tone="ok">Converted</Pill> : <Pill tone="warn">Open</Pill>}</td>
+                      <td className="p-3">{b.convertedTo ? <Pill tone="ok">Won · invoiced</Pill> : b.estStatus === "lost" ? <Pill tone="bad">Lost</Pill> : b.estStatus === "accepted" ? <Pill tone="ok">Accepted</Pill> : b.estStatus === "sent" ? <Pill tone="violet">Sent</Pill> : <Pill tone="gray">Draft</Pill>}{b.estStatus === "lost" && b.lostReason && <p className="text-xs text-mute mt-1">{b.lostReason}</p>}</td>
                       <td className="p-3"><Pill tone={z.tone}>{z.text}</Pill>{b.zoho?.status === "error" && <p className="text-xs text-bad mt-1">{b.zoho.error}</p>}</td>
                       <td className="p-2 text-right">
                         {zohoOk && <Button variant="secondary" className="min-h-9 px-3 text-sm" disabled={busy.includes(b.id)} onClick={() => sync([b.id])}>

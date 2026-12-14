@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useRef, useState } from "react";
 import { Download, Package, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
-import { Button, Card, Empty, Field, Modal, PageHeader, Toast } from "@/components/ui";
+import { Button, Card, Chips, Empty, Field, Modal, PageHeader, Pill, Toast, cls } from "@/components/ui";
 import { ITEM_HEAD, download, itemsCSV, parseCSV } from "@/lib/export";
 import { money } from "@/lib/gst";
 import { uid, useStore } from "@/lib/store";
@@ -17,27 +17,34 @@ export default function ItemsPage() {
 
 function Items() {
   const { state, upsertItem, deleteItem, importItems } = useStore();
-  const [q, setQ] = useState(useSearchParams().get("q") ?? "");
+  const params = useSearchParams();
+  const [q, setQ] = useState(params.get("q") ?? "");
+  const [filter, setFilter] = useState<string>(params.get("filter") === "low" ? "low" : "all");
+  const brands = useMemo(() => [...new Set(state.items.map((i) => i.brand).filter(Boolean) as string[])].sort(), [state.items]);
+  const lowCount = state.items.filter((i) => i.stock !== undefined && i.stock <= (i.lowStock ?? 0)).length;
   const [edit, setEdit] = useState<Item | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return state.items.filter((i) => !s || i.name.toLowerCase().includes(s) || i.sku.toLowerCase().includes(s) || (i.nameHi ?? "").includes(q.trim()) || i.hsn.includes(s) || i.aliases.some((a) => a.toLowerCase().includes(s)));
-  }, [state.items, q]);
+    return state.items.filter((i) => filter === "all" || (filter === "low" ? i.stock !== undefined && i.stock <= (i.lowStock ?? 0) : filter === "learned" ? i.aliases.length > 0 : i.brand === filter)).filter((i) => !s || (i.brand ?? "").toLowerCase().includes(s) || i.name.toLowerCase().includes(s) || i.sku.toLowerCase().includes(s) || (i.nameHi ?? "").includes(q.trim()) || i.hsn.includes(s) || i.aliases.some((a) => a.toLowerCase().includes(s)));
+  }, [state.items, q, filter]);
 
   async function onImport(f?: File) {
     if (!f) return;
     const text = await f.text();
     const [head, ...body] = parseCSV(text);
     const idx = (name: string) => head.findIndex((h) => h.trim().toLowerCase() === name.toLowerCase());
-    const col = { name: idx("Name"), hi: idx("Hindi name"), sku: idx("SKU"), bar: idx("Barcode"), hsn: idx("HSN"), unit: idx("Unit"), rate: idx("Rate"), gst: idx("GST %") };
+    const col = { name: idx("Name"), hi: idx("Hindi name"), sku: idx("SKU"), bar: idx("Barcode"), hsn: idx("HSN"), unit: idx("Unit"), rate: idx("Rate"), gst: idx("GST %"), brand: idx("Brand"), stock: idx("Stock"), alias: idx("Aliases") };
     if (col.name < 0 || col.sku < 0 || col.rate < 0) { setToast("CSV needs at least Name, SKU and Rate columns"); return; }
     const list: Item[] = body.filter((r) => r[col.name]?.trim() && r[col.sku]?.trim()).map((r) => ({
       id: uid("it"), name: r[col.name].trim(), nameHi: col.hi >= 0 ? r[col.hi] : undefined, sku: r[col.sku].trim(), barcode: col.bar >= 0 ? r[col.bar] : undefined,
       hsn: col.hsn >= 0 ? r[col.hsn] : "", unit: (UNITS.includes(r[col.unit] as Unit) ? r[col.unit] : "PCS") as Unit,
-      rate: Number(r[col.rate]) || 0, gst: col.gst >= 0 ? Number(r[col.gst]) || 0 : 5, aliases: [],
+      rate: Number(r[col.rate]) || 0, gst: col.gst >= 0 ? Number(r[col.gst]) || 0 : 5,
+      aliases: col.alias >= 0 ? (r[col.alias] ?? "").split("|").map((a) => a.trim()).filter(Boolean) : [],
+      brand: col.brand >= 0 ? r[col.brand]?.trim() || undefined : undefined,
+      stock: col.stock >= 0 && r[col.stock]?.trim() ? Number(r[col.stock]) : undefined,
     }));
     const n = importItems(list);
     setToast(`${n} items imported or updated`);
@@ -46,7 +53,7 @@ function Items() {
 
   return (
     <div>
-      <PageHeader title="Items" sub={`${state.items.length} items. Every correction you make while reviewing is saved here as a match.`}
+      <PageHeader title="Items" sub={`${state.items.length} items · ${brands.length} brands. When you fix a match while checking a parchi, the written name is remembered here.`}
         actions={<>
           <Button variant="secondary" onClick={() => fileRef.current?.click()}><Upload size={16} />Import Excel (CSV)</Button>
           <Button variant="secondary" onClick={() => download("parchipe-items.csv", itemsCSV(state.items), "text/csv")}><Download size={16} />Export</Button>
@@ -59,20 +66,29 @@ function Items() {
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
             <input id="items-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, Hindi name, SKU, HSN" className="field pl-9" />
           </div>
-          <p className="text-xs text-mute">Import columns: {ITEM_HEAD.slice(0, 8).join(", ")}</p>
+          <p className="text-xs text-mute">Import columns: {ITEM_HEAD.join(", ")}</p>
+        </div>
+        <div className="px-4 pt-3 pb-1">
+          <Chips value={filter} onChange={setFilter} options={[
+            { v: "all", label: "All" },
+            { v: "low", label: `Low stock ${lowCount}` },
+            { v: "learned", label: "With remembered names" },
+            ...brands.map((b) => ({ v: b, label: b })),
+          ]} />
         </div>
         {rows.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-sm tnum min-w-[760px]">
               <thead className="text-mute text-xs bg-soft"><tr>
-                <th className="text-left p-3 font-semibold">Item</th><th className="text-left p-3 font-semibold">SKU</th><th className="text-left p-3 font-semibold">HSN</th>
+                <th className="text-left p-3 font-semibold">Item</th><th className="text-left p-3 font-semibold">SKU</th><th className="text-right p-3 font-semibold">Stock</th><th className="text-left p-3 font-semibold">HSN</th>
                 <th className="text-left p-3 font-semibold">Unit</th><th className="text-right p-3 font-semibold">Rate</th><th className="text-right p-3 font-semibold">GST</th>
-                <th className="text-left p-3 font-semibold">Learned matches</th><th className="w-24" /></tr></thead>
+                <th className="text-left p-3 font-semibold">Names customers write</th><th className="w-24" /></tr></thead>
               <tbody>
                 {rows.map((i) => (
                   <tr key={i.id} className="border-t border-line hover:bg-soft align-top">
-                    <td className="p-3"><p className="font-semibold">{i.name}</p>{i.nameHi && <p className="text-mute">{i.nameHi}</p>}</td>
+                    <td className="p-3"><p className="font-semibold">{i.name}</p>{i.nameHi && <p className="text-mute">{i.nameHi}</p>}{i.brand && <Pill tone="gray">{i.brand}</Pill>}</td>
                     <td className="p-3 whitespace-nowrap">{i.sku}</td>
+                    <td className={cls("p-3 text-right whitespace-nowrap font-semibold", i.stock !== undefined && i.stock <= (i.lowStock ?? 0) && "text-bad")}>{i.stock ?? "—"}{i.stock !== undefined && i.stock <= (i.lowStock ?? 0) && <p className="text-[11px] font-medium">low</p>}</td>
                     <td className="p-3">{i.hsn}</td>
                     <td className="p-3">{i.unit}</td>
                     <td className="p-3 text-right whitespace-nowrap">{money(i.rate)}</td>
@@ -110,16 +126,19 @@ function ItemForm({ item, onSave }: { item: Item; onSave(i: Item): void }) {
       <Field label="Item name (English)"><input id="it-name" className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus /></Field>
       <Field label="Hindi name"><input id="it-hi" className="field" value={f.nameHi ?? ""} onChange={(e) => setF({ ...f, nameHi: e.target.value })} /></Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="SKU"><input id="it-sku" className="field" value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} /></Field>
+        <Field label="Brand"><input id="it-brand" className="field" value={f.brand ?? ""} onChange={(e) => setF({ ...f, brand: e.target.value || undefined })} /></Field>
+        <Field label="Stock in hand" hint="Leave empty to not track"><input id="it-stock" className="field" inputMode="numeric" value={f.stock ?? ""} onChange={(e) => setF({ ...f, stock: e.target.value === "" ? undefined : Number(e.target.value.replace(/[^\d-]/g, "")) })} /></Field>
+        <Field label="SKU / model code"><input id="it-sku" className="field" value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} /></Field>
         <Field label="Barcode"><input id="it-bar" className="field" inputMode="numeric" value={f.barcode ?? ""} onChange={(e) => setF({ ...f, barcode: e.target.value })} /></Field>
         <Field label="HSN"><input id="it-hsn" className="field" inputMode="numeric" value={f.hsn} onChange={(e) => setF({ ...f, hsn: e.target.value })} /></Field>
         <Field label="Unit"><select id="it-unit" className="field" value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value as Unit })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select></Field>
         <Field label="Rate ₹ (before GST)"><input id="it-rate" type="number" step="any" className="field" value={f.rate} onChange={(e) => setF({ ...f, rate: Number(e.target.value) })} /></Field>
         <Field label="GST %" hint="Check current rates"><select id="it-gst" className="field" value={f.gst} onChange={(e) => setF({ ...f, gst: Number(e.target.value) })}>{[0, 5, 18, 40].map((g) => <option key={g} value={g}>{g}%</option>)}</select></Field>
       </div>
+      <AliasAdder onAdd={(a) => !f.aliases.includes(a) && setF({ ...f, aliases: [...f.aliases, a] })} />
       {f.aliases.length > 0 && (
         <div>
-          <span className="label">Learned matches</span>
+          <span className="label">Names customers write (matched to this item)</span>
           <div className="flex flex-wrap gap-1.5">
             {f.aliases.map((a) => (
               <span key={a} className="inline-flex items-center gap-1 font-hand text-[15px] bg-paper border border-line rounded-md pl-2 pr-1">
@@ -132,5 +151,17 @@ function ItemForm({ item, onSave }: { item: Item; onSave(i: Item): void }) {
       {err && <p className="text-bad text-sm" role="alert">{err}</p>}
       <Button className="w-full">Save item</Button>
     </form>
+  );
+}
+
+function AliasAdder({ onAdd }: { onAdd(a: string): void }) {
+  const [v, setV] = useState("");
+  return (
+    <Field label="Other names for this item" hint="How customers or staff write it, e.g. पिलर कॉक, piller cock. Used to match parchi lines.">
+      <div className="flex gap-2">
+        <input id="it-alias" className="field" value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (v.trim()) { onAdd(v.trim()); setV(""); } } }} />
+        <Button type="button" variant="secondary" onClick={() => { if (v.trim()) { onAdd(v.trim()); setV(""); } }}>Add</Button>
+      </div>
+    </Field>
   );
 }

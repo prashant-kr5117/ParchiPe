@@ -7,14 +7,22 @@ import { Button, Card, Field, PageHeader, cls } from "@/components/ui";
 import { isInterstate, money, totals } from "@/lib/gst";
 import { todayISO } from "@/lib/seed";
 import { useStore } from "@/lib/store";
+import { InvoicePayModal } from "@/components/Money";
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import type { BillLine, BillType } from "@/lib/types";
 
 /** Make a bill by hand, without a parchi photo. */
-export default function NewBill() {
+export default function NewBillPage() {
+  return <Suspense><NewBill /></Suspense>;
+}
+
+function NewBill() {
   const router = useRouter();
   const { state, createBill } = useStore();
   const [type, setType] = useState<BillType>("estimate");
-  const [partyId, setPartyId] = useState("");
+  const [partyId, setPartyId] = useState(useSearchParams().get("party") ?? "");
+  const [asking, setAsking] = useState(false);
   const [date, setDate] = useState(todayISO());
   const [lines, setLines] = useState<BillLine[]>([]);
   const [pick, setPick] = useState("");
@@ -96,11 +104,16 @@ export default function NewBill() {
           <Button onClick={() => {
             if (!partyId) return setErr("Choose a customer.");
             if (!lines.length || lines.some((l) => l.qty <= 0)) return setErr("Add at least one item with a quantity.");
+            if (type === "invoice") return setAsking(true);
             const id = createBill({ type, partyId, date, lines });
             router.push(`/app/bills/${id}?new=1`);
           }}>Save {type === "estimate" ? "estimate" : "tax invoice"}</Button>
         </div>
       </Card>
+      {asking && <InvoicePayModal open total={t.total} partyName={party?.name} onClose={() => setAsking(false)} onConfirm={(paid) => {
+        const id = createBill({ type, partyId, date, lines, paid });
+        router.push(`/app/bills/${id}?new=1`);
+      }} />}
     </div>
   );
 }

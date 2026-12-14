@@ -56,7 +56,7 @@ interface Api {
   setPlan(plan: NonNullable<Business["plan"]>): Promise<string | null>;
   logout(): Promise<void>;
   setLang(l: Lang): void;
-  addDoc(input: { source: Doc["source"]; sample: SampleId; image?: string; name: string }): string;
+  addDoc(input: { source: Doc["source"]; sample: SampleId; image?: string; name: string; partyId?: string; intent?: BillType; pages?: number }): string;
   finishReading(docId: string): void;
   finishReadingWith(docId: string, r: ReadResult): void;
   setZoho(billId: string, z: ZohoSync): void;
@@ -173,22 +173,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     setLang: (lang) => setState((s) => ({ ...s, lang })),
 
-    addDoc: ({ source, sample, image, name }) => {
+    addDoc: ({ source, sample, image, name, partyId, intent, pages }) => {
       const id = uid("d");
       setState((s) => ({
         ...s,
-        docs: [{ id, name, createdAt: new Date().toISOString(), source, sample, image, status: "processing", lines: [] }, ...s.docs],
+        docs: [{ id, name, createdAt: new Date().toISOString(), source, sample, image, status: "processing", lines: [], partyId, intent, pages }, ...s.docs],
       }));
       return id;
     },
 
     finishReading: (docId) => mapDoc(docId, (d, s) => {
       const built = buildReviewDoc(d.id, d.sample, s.items, d.createdAt);
-      return { ...d, status: "review", readBy: "sample", partyHint: built.partyHint, partyId: guessParty(built.partyHint, s.parties), lines: built.lines };
+      return { ...d, status: "review", readBy: "sample", partyHint: built.partyHint, partyId: d.partyId ?? guessParty(built.partyHint, s.parties), lines: built.lines };
     }),
 
     finishReadingWith: (docId, r) => mapDoc(docId, (d, s) => ({
-      ...d, status: "review", readBy: r.by ?? "ai", partyHint: r.party, partyId: guessParty(r.party, s.parties),
+      ...d, status: "review", readBy: r.by ?? "ai", partyHint: r.party, partyId: d.partyId ?? guessParty(r.party, s.parties),
       lines: r.lines.map((l, i) => {
         const m = matchLine(l.raw, l.unit, l.rate, s.items);
         return { id: `${d.id}-l${i}`, raw: l.raw, qty: l.qty, unit: l.unit, rate: l.rate, confidence: l.confidence, itemId: m.itemId, status: m.status, reasons: m.reasons, approved: m.status === "exact" };

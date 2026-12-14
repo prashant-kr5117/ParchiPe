@@ -32,10 +32,10 @@ export function billsCSV(bills: Bill[], business: Business, parties: Party[]) {
   })]);
 }
 
-export const ITEM_HEAD = ["Name", "Hindi name", "SKU", "Barcode", "HSN", "Unit", "Rate", "GST %", "Aliases"];
+export const ITEM_HEAD = ["Name", "Hindi name", "SKU", "Barcode", "HSN", "Unit", "Rate", "GST %", "Aliases", "Brand", "Stock"];
 
 export function itemsCSV(items: Item[]) {
-  return toCSV([ITEM_HEAD, ...items.map((i) => [i.name, i.nameHi, i.sku, i.barcode, i.hsn, i.unit, i.rate, i.gst, i.aliases.join(" | ")])]);
+  return toCSV([ITEM_HEAD, ...items.map((i) => [i.name, i.nameHi, i.sku, i.barcode, i.hsn, i.unit, i.rate, i.gst, i.aliases.join(" | "), i.brand, i.stock])]);
 }
 
 /** Minimal CSV parser that handles quoted cells. */

@@ -58,6 +58,11 @@ async function readWithOwnModel(image: string) {
   }
 }
 
+/** Lets the scan screen know whether a server reader is switched on, so it can skip the slower phone reader. */
+export async function GET() {
+  return Response.json({ configured: !!(process.env.OCR_SERVICE_URL || process.env.ANTHROPIC_API_KEY), claude: !!process.env.ANTHROPIC_API_KEY, own: !!process.env.OCR_SERVICE_URL });
+}
+
 export async function POST(req: Request) {
   if (!process.env.OCR_SERVICE_URL && !process.env.ANTHROPIC_API_KEY) {
     return Response.json({ error: "not_configured" }, { status: 503 });
@@ -73,10 +78,21 @@ export async function POST(req: Request) {
   const m = image?.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/);
   if (!m) return Response.json({ error: "Send a JPG, PNG or WebP photo." }, { status: 400 });
 
-  // 1. our own free model; 2. Claude, only if the free one is off or fails
+  // Claude reads in seconds; our own free model is slower on CPU. READER_ORDER=own,claude puts the free one first.
+  const ownFirst = (process.env.READER_ORDER ?? "claude,own").trim().startsWith("own") || !process.env.ANTHROPIC_API_KEY;
+  if (ownFirst) {
+    const own = await readWithOwnModel(image!);
+    if (own) return Response.json(own);
+    if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: "The reader could not read this photo." }, { status: 502 });
+  }
+  const viaClaude = await readWithClaude(m[1], m[2]);
+  if (viaClaude.ok || ownFirst) return Response.json(viaClaude.body, { status: viaClaude.status });
   const own = await readWithOwnModel(image!);
-  if (own) return Response.json(own);
-  if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: "The reader could not read this photo." }, { status: 502 });
+  return own ? Response.json(own) : Response.json(viaClaude.body, { status: viaClaude.status });
+}
+
+async function readWithClaude(mediaType: string, data: string): Promise<{ ok: boolean; status: number; body: unknown }> {
+  const fail = (status: number, error: string) => ({ ok: false, status, body: { error } });
 
   const client = new Anthropic();
   try {
@@ -85,27 +101,28 @@ export async function POST(req: Request) {
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+      output_config: { effort: (process.env.SCAN_EFFORT as "low" | "medium" | "high" | undefined) ?? "low", format: { type: "json_schema", schema: SCHEMA } },
       messages: [{
         role: "user",
         content: [
-          { type: "image", source: { type: "base64", media_type: m[1] as "image/jpeg", data: m[2] } },
+          { type: "image", source: { type: "base64", media_type: mediaType as "image/jpeg", data } },
           { type: "text", text: PROMPT },
         ],
       }],
     });
-    if (res.stop_reason === "refusal") return Response.json({ error: "The reader could not process this photo." }, { status: 422 });
+    if (res.stop_reason === "refusal") return fail(422, "The reader could not process this photo.");
     const text = res.content.find((b) => b.type === "text");
-    if (!text || text.type !== "text") return Response.json({ error: "No reading returned." }, { status: 502 });
+    if (!text || text.type !== "text") return fail(502, "No reading returned.");
     const out = JSON.parse(text.text) as { party: string; lines: { raw: string; qty: number; unit: string; rate: number; confidence: number }[] };
-    return Response.json({
+    return { ok: true, status: 200, body: {
+      engine: "claude",
       party: out.party || undefined,
       lines: out.lines.map((l) => ({ ...l, unit: UNITS.includes(l.unit) ? l.unit : "PCS", confidence: Math.max(0, Math.min(1, l.confidence)) })),
-    });
+    } };
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) return Response.json({ error: "The AI key is not valid." }, { status: 502 });
-    if (e instanceof Anthropic.RateLimitError) return Response.json({ error: "Too many requests. Try again in a minute." }, { status: 429 });
-    if (e instanceof Anthropic.APIError) return Response.json({ error: `AI reader error ${e.status}` }, { status: 502 });
-    return Response.json({ error: "Could not read this photo." }, { status: 500 });
+    if (e instanceof Anthropic.AuthenticationError) return fail(502, "The AI key is not valid.");
+    if (e instanceof Anthropic.RateLimitError) return fail(429, "Too many requests. Try again in a minute.");
+    if (e instanceof Anthropic.APIError) return fail(502, `AI reader error ${e.status}`);
+    return fail(500, "Could not read this photo.");
   }
 }

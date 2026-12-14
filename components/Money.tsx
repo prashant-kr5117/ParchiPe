@@ -92,3 +92,38 @@ export function RemindButton({ ledger, compact, className }: { ledger: PartyLedg
     </a>
   );
 }
+
+/** Asked when a tax invoice is made: paid in full, part paid, or on udhaar. */
+export function InvoicePayModal({ open, total, partyName, onClose, onConfirm }: {
+  open: boolean; total: number; partyName?: string; onClose(): void; onConfirm(paid?: { amount: number; mode: PayMode }): void;
+}) {
+  const [how, setHow] = useState<"full" | "part" | "credit">("full");
+  const [mode, setMode] = useState<PayMode>("cash");
+  const [part, setPart] = useState("");
+  const [err, setErr] = useState("");
+  return (
+    <Modal open={open} onClose={onClose} title={`How is ${partyName ?? "the customer"} paying?`}>
+      <p className="text-mute text-sm">Bill total</p>
+      <p className="text-[30px] font-bold tnum -mt-1">{money0(total)}</p>
+      <div className="grid grid-cols-3 gap-2 mt-4">
+        {([["full", "Paid in full"], ["part", "Part paid"], ["credit", "Udhaar"]] as const).map(([v, label]) => (
+          <button key={v} type="button" onClick={() => setHow(v)} className={cls("h-14 rounded-xl border-2 font-semibold text-[15px]", how === v ? (v === "credit" ? "border-bad bg-bad-50 text-bad" : "border-teal bg-teal-50 text-teal-dark") : "border-line hover:bg-soft")}>{label}</button>
+        ))}
+      </div>
+      {how === "part" && (
+        <div className="mt-4"><Field label="Amount received now (₹)"><input id="inv-part" className="field text-lg font-bold tnum" inputMode="decimal" value={part} onChange={(e) => setPart(e.target.value.replace(/[^\d.]/g, ""))} autoFocus /></Field>
+          {Number(part) > 0 && Number(part) < total && <p className="text-sm text-bad mt-1.5 font-semibold">{money0(total - Number(part))} goes to udhaar</p>}</div>
+      )}
+      {how !== "credit" && <div className="mt-4"><Field label="Paid by"><ModePicker value={mode} onChange={setMode} /></Field></div>}
+      {how === "credit" && <p className="mt-4 text-sm rounded-xl bg-bad-50 text-bad p-3 font-medium">The full {money0(total)} is added to this customer&apos;s udhaar. You can send a WhatsApp reminder with a UPI link any time.</p>}
+      {err && <p className="text-bad text-sm mt-3" role="alert">{err}</p>}
+      <Button className="w-full h-12 mt-5" onClick={() => {
+        if (how === "full") return onConfirm({ amount: total, mode });
+        if (how === "credit") return onConfirm(undefined);
+        const n = Number(part);
+        if (!(n > 0 && n < total)) return setErr(`Enter an amount between ₹1 and ${money0(total - 1)}.`);
+        onConfirm({ amount: n, mode });
+      }}>Save tax invoice</Button>
+    </Modal>
+  );
+}
